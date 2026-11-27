@@ -272,6 +272,20 @@ class EconomicsAddOns(Economics.Economics):
                 self.AddOnProfitGainedPerYear.value.append(val)  # this assumes they put the values in the file in consecutive fashion
         model.logger.info(f"complete {__class__!s}: {sys._getframe().f_code.co_name}")
 
+    def calculate_totals(self):
+        # sum all the AddOn values together, so we can treat all AddOns together. If an AddOn slot is not used,
+        # it has zeros for the values, so this won't create problems
+        if len(self.AddOnCAPEX.value) > 0:
+            self.AddOnCAPEXTotal.value = np.sum(self.AddOnCAPEX.value)
+        if len(self.AddOnOPEXPerYear.value) > 0:
+            self.AddOnOPEXTotalPerYear.value = np.sum(self.AddOnOPEXPerYear.value)
+        if len(self.AddOnElecGainedPerYear.value) > 0:
+            self.AddOnElecGainedTotalPerYear.value = np.sum(self.AddOnElecGainedPerYear.value)
+        if len(self.AddOnHeatGainedPerYear.value) > 0:
+            self.AddOnHeatGainedTotalPerYear.value = np.sum(self.AddOnHeatGainedPerYear.value)
+        if len(self.AddOnProfitGainedPerYear.value) > 0:
+            self.AddOnProfitGainedTotalPerYear.value = np.sum(self.AddOnProfitGainedPerYear.value)
+
     def Calculate(self, model: Model) -> None:
         """
         The Calculate function is where all the calculations are done.
@@ -292,18 +306,7 @@ class EconomicsAddOns(Economics.Economics):
 
         is_sam_em = model.economics.econmodel.value == EconomicModel.SAM_SINGLE_OWNER_PPA
 
-        # sum all the AddOn values together, so we can treat all AddOns together. If an AddOn slot is not used,
-        # it has zeros for the values, so this won't create problems
-        if len(self.AddOnCAPEX.value) > 0:
-            self.AddOnCAPEXTotal.value = np.sum(self.AddOnCAPEX.value)
-        if len(self.AddOnOPEXPerYear.value) > 0:
-            self.AddOnOPEXTotalPerYear.value = np.sum(self.AddOnOPEXPerYear.value)
-        if len(self.AddOnElecGainedPerYear.value) > 0:
-            self.AddOnElecGainedTotalPerYear.value = np.sum(self.AddOnElecGainedPerYear.value)
-        if len(self.AddOnHeatGainedPerYear.value) > 0:
-            self.AddOnHeatGainedTotalPerYear.value = np.sum(self.AddOnHeatGainedPerYear.value)
-        if len(self.AddOnProfitGainedPerYear.value) > 0:
-            self.AddOnProfitGainedTotalPerYear.value = np.sum(self.AddOnProfitGainedPerYear.value)
+        self.calculate_totals()
 
         project_econ = model.economics
         apply_royalties = project_econ.has_royalties and not is_sam_em

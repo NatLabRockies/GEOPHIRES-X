@@ -63,6 +63,8 @@ class SamEconomicsCalculations:
     capex: OutputParameter = field(default_factory=total_capex_parameter_output_parameter)
 
     _royalties_rate_schedule: list[float] | None = None
+    thermal_energy_kwh: dict[str, Sequence[float]] = field(default_factory=dict)
+    thermal_operating_costs_usd: dict[str, Sequence[float]] = field(default_factory=dict)
     production_royalties_usd: dict[str, Sequence[float]] = field(default_factory=dict)
     royalties_opex: OutputParameter = field(default_factory=royalty_cost_output_parameter)
 
@@ -84,6 +86,10 @@ class SamEconomicsCalculations:
     investment_tax_credit: OutputParameter = field(default_factory=investment_tax_credit_output_parameter)
 
     capacity_payment_revenue_sources: list[CapacityPaymentRevenueSource] = field(default_factory=list)
+
+    @property
+    def after_tax_cash_flow_usd(self):
+        return _after_tax_net_cash_flow_all_years(self.sam_cash_flow_profile, self._pre_revenue_years_count)
 
     @property
     def _pre_revenue_years_count(self) -> int:
@@ -168,6 +174,15 @@ class SamEconomicsCalculations:
         if self._royalties_rate_schedule is not None:
             ret = self._insert_royalties_rate_schedule(ret)
 
+        for label, costs in self.thermal_operating_costs_usd.items():
+            ret.insert(
+                _get_row_index('O&M fixed expense ($)'),
+                [
+                    f'{label} included in fixed O&M ($)',
+                    *([''] * self._pre_revenue_years_count),
+                    *[round(cost) for cost in costs],
+                ],
+            )
         for product, amounts in self.production_royalties_usd.items():
             if product == 'Electricity':  # Already reported in the production-based expense row.
                 continue
@@ -181,6 +196,11 @@ class SamEconomicsCalculations:
             )
 
         ret = self._insert_capacity_payment_line_items(ret)
+        for label, energy in self.thermal_energy_kwh.items():
+            ret.insert(
+                _get_row_index('Heat provided (kWh)'),
+                [f'{label} (kWh)', *([''] * self._pre_revenue_years_count), *[round(amount) for amount in energy]],
+            )
 
         ret = self._insert_calculated_levelized_metrics_line_items(ret)
 

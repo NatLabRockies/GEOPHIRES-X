@@ -3875,7 +3875,8 @@ class Economics:
 
             # district heating O&M cost
             if model.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING:  # district heating
-                self.annualngcost.value = model.surfaceplant.annual_ng_demand.value * self.ngprice.value / 1000  # array with annual O&M cost for peaking fuel
+                if self.econmodel.value != EconomicModel.SAM_SINGLE_OWNER_PPA:
+                    self.annualngcost.value = model.surfaceplant.annual_ng_demand.value * self.ngprice.value / 1000
 
                 if self.dhoandmcost.Provided:
                     self.dhdistrictoandmcost.value = self.dhoandmcost.value  # M$/yr
@@ -3944,6 +3945,8 @@ class Economics:
                                                  self.PTCInflationAdjusted.value,
                                                  self.RINFL.value)
 
+        # New SAM thermal applications report the eligible heat credit separately
+        # from metered customer sales, which may include auxiliary-boiler deliveries.
         # build the price models
         self.ElecPrice.value = BuildPricingModel(model.surfaceplant.plant_lifetime.value,
                                                  self.ElecStartPrice.value, end_price_or_max(self.ElecEndPrice),
@@ -3952,7 +3955,7 @@ class Economics:
         self.HeatPrice.value = BuildPricingModel(model.surfaceplant.plant_lifetime.value,
                                                  self.HeatStartPrice.value, end_price_or_max(self.HeatEndPrice),
                                                  self.HeatEscalationStart.value, self.HeatEscalationRate.value,
-                                                 self.PTCHeatPrice)
+                                                 [0.] * model.surfaceplant.plant_lifetime.value if self.uses_metered_sam_heat_sales(model) else self.PTCHeatPrice)
         self.CoolingPrice.value = BuildPricingModel(model.surfaceplant.plant_lifetime.value,
                                                     self.CoolingStartPrice.value, end_price_or_max(self.CoolingEndPrice),
                                                     self.CoolingEscalationStart.value, self.CoolingEscalationRate.value,
@@ -3989,8 +3992,23 @@ class Economics:
     def royalty_electricity_kwh(self, model):
         return model.surfaceplant.NetkWhProduced.value[:model.surfaceplant.plant_lifetime.value]
 
+    def customer_heat_kwh(self, model):
+        plant = model.surfaceplant
+        if plant.plant_type.value == PlantType.DISTRICT_HEATING:
+            demand = plant.annual_heating_demand.quantity().to('kWh/yr').magnitude
+            return np.full(plant.plant_lifetime.value, demand)
+        return plant.HeatkWhProduced.value
+
+    def uses_metered_sam_heat_sales(self, model):
+        return (self.econmodel.value == EconomicModel.SAM_SINGLE_OWNER_PPA and
+                model.surfaceplant.plant_type.value in (PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING, PlantType.RTES))
+
     def royalty_heat_kwh(self, model):
-        return model.surfaceplant.HeatkWhProduced.value
+        plant = model.surfaceplant
+        if plant.plant_type.value == PlantType.DISTRICT_HEATING:
+            # The daily dispatch splits metered customer demand between the two sources.
+            return self.customer_heat_kwh(model) - plant.annual_ng_demand.quantity().to('kWh/yr').magnitude
+        return plant.HeatkWhProduced.value
 
     def production_royalties_usd(self, model: Model, *, include_electricity: bool) -> dict[str, np.ndarray]:
         """Operating-year royalties by saleable product. SAM prices electricity through its PPA."""
@@ -4168,7 +4186,8 @@ class Economics:
             elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER]:
                 self.HeatRevenue.value, self.HeatCummRevenue.value = CalculateRevenue(
                     model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
-                    model.surfaceplant.HeatkWhProduced.value, self.HeatPrice.value)
+                    self.customer_heat_kwh(model) if self.econmodel.value == EconomicModel.SAM_SINGLE_OWNER_PPA
+                    else model.surfaceplant.HeatkWhProduced.value, self.HeatPrice.value)
                 self.TotalRevenue.value = self.HeatRevenue.value.copy()
                 #self.TotalCummRevenue.value = self.HeatCummRevenue.value
             elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value in [PlantType.ABSORPTION_CHILLER]:
@@ -4201,7 +4220,8 @@ class Economics:
                  self.CarbonThatWouldHaveBeenProducedTotal.value = CalculateCarbonRevenue(model,
                       model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
                       self.CarbonPrice.value, self.GridCO2Intensity.value, self.NaturalGasCO2Intensity.value,
-                      model.surfaceplant.NetkWhProduced.value, model.surfaceplant.HeatkWhProduced.value)
+                      model.surfaceplant.NetkWhProduced.value, self.royalty_heat_kwh(model)
+                      if self.econmodel.value == EconomicModel.SAM_SINGLE_OWNER_PPA else model.surfaceplant.HeatkWhProduced.value)
                 for i in range(model.surfaceplant.construction_years.value, model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value, 1):
                     self.TotalRevenue.value[i] = self.TotalRevenue.value[i] + self.CarbonRevenue.value[i]
                     #self.TotalCummRevenue.value[i] = self.TotalCummRevenue.value[i] + self.CarbonCummCashFlow.value[i]
@@ -4297,6 +4317,11 @@ class Economics:
             self._record_royalties(model, self.sam_economics_calculations.royalties_opex.value,
                                    self.sam_economics_calculations.production_royalties_usd)
             self.Coam.value += self.royalties_average_annual_cost.quantity().to(self.Coam.CurrentUnits).magnitude
+
+        if self.uses_metered_sam_heat_sales(model):
+            project_cashflow = np.asarray(self.sam_economics_calculations.after_tax_cash_flow_usd) / 1e6
+            self.TotalRevenue.value = project_cashflow.tolist()
+            self.TotalCummRevenue.value = np.cumsum(project_cashflow).tolist()
 
         self.wacc.value = self.sam_economics_calculations.wacc.value
         self.nominal_discount_rate.value = self.sam_economics_calculations.nominal_discount_rate.value

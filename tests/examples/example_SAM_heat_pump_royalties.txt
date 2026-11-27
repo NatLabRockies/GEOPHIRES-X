@@ -1,0 +1,19 @@
+# Delivered heat earns royalties. Compressor and well pumps buy electricity.
+Power Plant Type, 6
+Reservoir Model, 4
+Gradient 1, 25
+Reservoir Depth, 2
+Injection Temperature, 40
+Heat Pump COP, 2.8
+Electricity Rate, 0.07
+End-Use Option, 2
+Economic Model, 5
+Construction Years, 2
+Construction CAPEX Schedule, 0.6, 0.4
+Royalty Revenue Basis, Heat
+Royalty Rate Schedule, 0.04 * 10, 0.05
+Royalty Supplemental Payments, 0.1, 0, 0.02
+Starting Heat Sale Price, 0.05
+Ending Heat Sale Price, 0.05
+Royalty Holder Discount Rate, 0.05
+Print Output to Console, 0

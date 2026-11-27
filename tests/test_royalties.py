@@ -188,11 +188,13 @@ def test_surface_application_royalty(file, basis, product, tmp_path, monkeypatch
     start = model.surfaceplant.construction_years.value
     plant = model.surfaceplant
     if file == 'SUTRAExample1.txt':
-        energy = plant.AnnualHeatProduced.quantity().to('kWh/yr').magnitude
+        energy = plant.AnnualRecoveredHeatDelivered.quantity().to('kWh/yr').magnitude
     elif 'Coaxial_water_heat' in file:
         energy = plant.Annual_heat_production
     elif 'Uloop_water_elec' in file:
         energy = plant.Annual_electricity_production - plant.Annual_pumping_power
+    elif file == 'example12_DH.txt':
+        energy = plant.dh_geothermal_heating.value.reshape(-1, 365).sum(axis=1) * 24_000
     elif product == 'Heat':
         energy = plant.HeatkWhProduced.value
     elif product == 'Cooling':
@@ -308,3 +310,176 @@ def test_cli_json_addon_retains_project_royalties(tmp_path):
     assert payments[0] == 1.0
     assert result['Royalty Holder Total Revenue']['value'] == pytest.approx(sum(payments))
     assert sum(result['Annual Electricity Royalty Payments']['value']) > 0.0
+
+
+@pytest.mark.parametrize('application', ['heat_pump', 'district_heating', 'storage'])
+def test_sam_thermal_sales_expenses_and_financing(application, monkeypatch, tmp_path):
+    import geophires_x
+    from geophires_x_client import GeophiresXResult
+
+    monkeypatch.chdir(Path(geophires_x.__file__).parent)
+    model = simulate(f'example_SAM_{application}_royalties.txt', **{'Production Tax Credit Heat': 0.01})
+    plant, econ = model.surfaceplant, model.economics
+    start = plant.construction_years.value
+    tariff = plant.electricity_cost_to_buy.quantity().to('USD/kWh').magnitude
+    pumping = plant.PumpingkWh.quantity().to('kWh/yr').magnitude * tariff
+    purchases = {'Well pumping electricity': pumping}
+    base_om = 0.0
+    if application == 'storage':
+        geothermal = plant.AnnualRecoveredHeatDelivered.value * 1e6
+        auxiliary = plant.AnnualAuxiliaryHeatProduced.value * 1e6
+        purchases['Storage charging heat'] = -plant.AnnualHeatInjected.value * 1e6 * 0.015
+        np.testing.assert_allclose(plant.AnnualTotalHeatProduced.value * 1e6, geothermal + auxiliary)
+        assert np.max(purchases['Storage charging heat']) > 0
+    else:
+        base_om = (econ.Coam.value - econ.royalties_average_annual_cost.value) * 1e6
+        if application == 'district_heating':
+            geothermal = plant.dh_geothermal_heating.value.reshape(-1, 365).sum(axis=1) * 24_000
+            auxiliary = plant.dh_natural_gas_heating.value.reshape(-1, 365).sum(axis=1) * 24_000
+            np.testing.assert_allclose(geothermal + auxiliary, np.sum(plant.daily_heating_demand.value) * 1000)
+            assert econ.dhdistrictcost.value > 0
+            assert econ.dhdistrictoandmcost.value > 0
+        else:
+            geothermal = plant.HeatkWhProduced.value
+            auxiliary = np.zeros_like(geothermal)
+            purchases['Heat pump compressor electricity'] = plant.heat_pump_electricity_kwh_used.value * tariff
+    if application != 'heat_pump':
+        np.testing.assert_allclose(cash_row(econ, 'Geothermal heat delivered (kWh)')[start:], geothermal, atol=0.51)
+        np.testing.assert_allclose(cash_row(econ, 'Auxiliary heat delivered (kWh)')[start:], auxiliary, atol=0.51)
+        assert max(auxiliary) > 0
+        purchases['Auxiliary boiler fuel'] = auxiliary * econ.ngprice.value / econ.peakingboilerefficiency.value
+    for label, purchase in purchases.items():
+        np.testing.assert_allclose(cash_row(econ, label + ' included in fixed O&M ($)')[start:], purchase, atol=0.51)
+    deliveries = geothermal + auxiliary
+    np.testing.assert_allclose(cash_row(econ, 'Heat provided (kWh)')[start:], deliveries, atol=0.51)
+    np.testing.assert_allclose(cash_row(econ, 'Heat revenue ($)')[start:], deliveries * 0.05, atol=0.51)
+    credit = geothermal * econ.PTCHeatPrice
+    np.testing.assert_allclose(cash_row(econ, 'Heat production credit revenue ($)')[start:], credit, atol=0.51)
+    rates = np.array([0.04] * 10 + [0.05] * (len(deliveries) - 10))
+    royalties = geothermal * 0.05 * rates + 20_000
+    np.testing.assert_allclose(econ.annual_royalty_cost.value[:start], [0.1, 0])
+    np.testing.assert_allclose(np.asarray(econ.annual_royalty_cost.value[start:]) * 1e6, royalties)
+    np.testing.assert_allclose(
+        cash_row(econ, 'O&M fixed expense ($)')[start:], base_om + sum(purchases.values()) + royalties, atol=1
+    )
+    check_holder(econ)
+    np.testing.assert_allclose(
+        np.asarray(econ.TotalRevenue.value) * 1e6, cash_row(econ, 'After-tax net cash flow ($)'), atol=1.0
+    )
+    assert econ.capex_total.value >= econ.overnight_capital_cost.value + 0.099
+    assert econ.LCOH.value > 0
+    model.outputs.output_file = tmp_path / 'sam.out'
+    model.outputs.PrintOutputs(model)
+    parsed = GeophiresXResult(model.outputs.output_file)
+    assert parsed.result['ROYALTY PAYMENT PROFILE']
+    assert parsed.result['SAM CASH FLOW PROFILE']
+    assert 'SAM CASH FLOW PROFILE' in parsed.as_csv()
+
+
+@pytest.mark.parametrize('file', ['example10_HP.txt', 'example12_DH.txt', 'SUTRAExample1.txt'])
+def test_same_heat_contract_across_economic_models(file, monkeypatch):
+    import geophires_x
+
+    monkeypatch.chdir(Path(geophires_x.__file__).parent)
+    params = {
+        'Royalty Revenue Basis': 'Heat',
+        'Royalty Rate Schedule': '0.02 * 3, 0.05',
+        'Royalty Supplemental Payments': '0.5, 0, 0.1',
+        'Construction Years': 2,
+    }
+    reference = simulate(file, **params, **{'Economic Model': 5}).economics
+    for economic_model in [2] if file.startswith('SUTRA') else [1, 2, 3]:
+        econ = simulate(file, **params, **{'Economic Model': economic_model}).economics
+        np.testing.assert_allclose(econ.annual_royalty_cost.value, reference.annual_royalty_cost.value)
+        assert econ.royalty_holder_npv.value == pytest.approx(reference.royalty_holder_npv.value)
+
+
+def test_sam_storage_charging_changes_expenses_only(monkeypatch):
+    import geophires_x
+
+    monkeypatch.chdir(Path(geophires_x.__file__).parent)
+    free = simulate('SUTRAExample1.txt', **{'Economic Model': 5, 'Royalty Rate': 0.04, 'Royalty Revenue Basis': 2})
+    paid = simulate(
+        'SUTRAExample1.txt',
+        **{'Economic Model': 5, 'Royalty Rate': 0.04, 'Royalty Revenue Basis': 2, 'Storage Charging Heat Price': 0.025},
+    )
+    assert paid.economics.ProjectNPV.value < free.economics.ProjectNPV.value
+    assert paid.economics.LCOH.value > free.economics.LCOH.value
+    np.testing.assert_allclose(paid.economics.annual_royalty_cost.value, free.economics.annual_royalty_cost.value)
+    start = paid.surfaceplant.construction_years.value
+    np.testing.assert_allclose(
+        (cash_row(paid.economics, 'O&M fixed expense ($)') - cash_row(free.economics, 'O&M fixed expense ($)'))[start:],
+        -paid.surfaceplant.AnnualHeatInjected.value * 1e6 * 0.025,
+        atol=1,
+    )
+
+
+def test_sutra_interval_heat_and_electricity_balance(monkeypatch):
+    import geophires_x
+
+    monkeypatch.chdir(Path(geophires_x.__file__).parent)
+    model = simulate('SUTRAExample1.txt')
+    # Four interval energies in kWh. The recovery interval straddles the year boundary.
+    edges = np.array([0.0, 4000.0, 8000.0, 9532.0, 17532.0])
+    model.reserv.TimeProfile.value = np.column_stack((edges[:-1], edges[1:])).ravel()
+    model.reserv.TargetHeat.value = np.repeat([-80.0, 0.0, 80.0, 40.0], 2)
+    model.reserv.SimulatedHeat.value = np.repeat([-100.0, 15.0, 100.0, 0.0], 2)
+    model.wellbores.PumpingPower.value = np.array([2.0, 2.0, 2.0, 2.0, 2.0])
+    plant = model.surfaceplant
+    plant.Calculate(model)
+    np.testing.assert_allclose(plant.AnnualRecoveredHeatDelivered.value * 1e6, [40.0, 40.0])
+    np.testing.assert_allclose(plant.AnnualAuxiliaryHeatProduced.value * 1e6, [0.0, 40.0])
+    np.testing.assert_allclose(plant.AnnualHeatProduced.value * 1e6, [65.0, 50.0])
+    np.testing.assert_allclose(plant.AnnualHeatInjected.value * 1e6, [-100.0, 0.0])
+    np.testing.assert_allclose(plant.AnnualTotalHeatProduced.value * 1e6, [40.0, 80.0])
+    np.testing.assert_allclose(plant.PumpingkWh.value, [2 * 8766, 2 * 8766])
+
+
+def test_native_storage_levelized_heat_cost_in_dollars(monkeypatch):
+    import geophires_x
+
+    monkeypatch.chdir(Path(geophires_x.__file__).parent)
+    model = simulate('SUTRAExample1.txt')
+    plant, econ = model.surfaceplant, model.economics
+    discount = (1 + econ.discountrate.value) ** -np.arange(plant.plant_lifetime.value, dtype=float)
+    capex = econ.CCap.quantity().to('USD').magnitude * (1 + econ.inflrateconstruction.value)
+    opex = (
+        plant.PumpingkWh.value * plant.electricity_cost_to_buy.value
+        + plant.AnnualAuxiliaryHeatProduced.value * 1e6 * econ.ngprice.value / econ.peakingboilerefficiency.value
+    )
+    cost = (capex + sum(discount * opex)) / sum(discount * plant.AnnualTotalHeatProduced.value * 1e6)
+    assert econ.LCOH.value == pytest.approx(100 * cost)
+
+
+def test_storage_zero_tariff_with_financial_addons(monkeypatch):
+    import geophires_x
+
+    monkeypatch.chdir(Path(geophires_x.__file__).parent)
+    contract = {
+        'Economic Model': 5,
+        'Royalty Revenue Basis': 2,
+        'Royalty Rate': 0.04,
+        'Starting Heat Sale Price': 0.0,
+        'Ending Heat Sale Price': 0.0,
+        'Royalty Supplemental Payments': '0.1, 0.02',
+    }
+    base = simulate('SUTRAExample1.txt', **contract).economics
+    econ = simulate(
+        'SUTRAExample1.txt',
+        **contract,
+        **{
+            'AddOn Nickname 1': 'Storage service',
+            'AddOn CAPEX 1': 1.0,
+            'AddOn OPEX 1': 0.03,
+            'AddOn Profit Gained 1': 0.02,
+        },
+    ).economics
+    assert econ.overnight_capital_cost.value == pytest.approx(base.overnight_capital_cost.value + 1.0)
+    start = 1  # SUTRAExample1 has one construction year.
+    np.testing.assert_allclose(cash_row(econ, 'Heat revenue ($)'), 0)
+    np.testing.assert_allclose(cash_row(econ, 'Capacity payment revenue ($)')[start:], 20_000)
+    np.testing.assert_allclose(
+        (cash_row(econ, 'O&M fixed expense ($)') - cash_row(base, 'O&M fixed expense ($)'))[start:], 30_000, atol=1
+    )
+    np.testing.assert_allclose(econ.annual_royalty_cost.value, [0.1] + [0.02] * 30)
+    assert econ.LCOH.value > base.LCOH.value > 0

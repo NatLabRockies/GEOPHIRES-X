@@ -87,6 +87,9 @@ def validate_read_parameters(model: Model) -> None:
         PlantType.DOUBLE_FLASH,
         PlantType.ABSORPTION_CHILLER,
         PlantType.INDUSTRIAL,
+        PlantType.HEAT_PUMP,
+        PlantType.DISTRICT_HEATING,
+        PlantType.RTES,
     ]
     if model.surfaceplant.plant_type.value not in supported_plant_types:
         raise ValueError(
@@ -96,6 +99,14 @@ def validate_read_parameters(model: Model) -> None:
                 ', '.join(map(lambda x: x.value, supported_plant_types)),
             )
         )
+
+    if (
+        model.surfaceplant.plant_type.value in (PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING, PlantType.RTES)
+        and model.surfaceplant.enduse_option.value != EndUseOptions.HEAT
+    ):
+        raise ValueError('SAM heat pumps, district heating, and thermal storage require the direct-use heat end use.')
+    if model.surfaceplant.plant_type.value == PlantType.RTES and not hasattr(model.reserv, 'SimulatedHeat'):
+        raise ValueError('SAM reservoir thermal energy storage requires the SUTRA reservoir model.')
 
     gtr: floatParameter = model.economics.GTR
     if gtr.Provided:
@@ -189,10 +200,11 @@ def calculate_sam_economics(model: Model, *, recalculate: bool = False) -> SamEc
                     module.value(k, v)
 
     thermal_royalties = model.economics.production_royalties_usd(model, include_electricity=False)
+    thermal_costs = _thermal_operating_costs_usd(model)
     module_param_mappings = [
         ('Custom Generation', _get_custom_gen_parameters(model), custom_gen),
         ('Utility Rate', _get_utility_rate_parameters(model), utility_rate),
-        ('Single Owner', _get_single_owner_parameters(model, thermal_royalties), single_owner),
+        ('Single Owner', _get_single_owner_parameters(model, thermal_royalties, thermal_costs), single_owner),
     ]
 
     mapping_result: list[list[Any]] = [['SAM Module', 'Parameter', 'Value']]
@@ -220,6 +232,9 @@ def calculate_sam_economics(model: Model, *, recalculate: bool = False) -> SamEc
         .to('dimensionless')
         .magnitude,
     )
+
+    if model.surfaceplant.plant_type.value in (PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING, PlantType.RTES):
+        sam_economics.thermal_operating_costs_usd = thermal_costs
 
     sam_economics.overnight_capital_cost.value = (
         model.economics.CCap.quantity().to(sam_economics.overnight_capital_cost.CurrentUnits.value).magnitude
@@ -268,6 +283,16 @@ def calculate_sam_economics(model: Model, *, recalculate: bool = False) -> SamEc
 
     if _has_capacity_payment_revenue_sources(model):
         sam_economics.capacity_payment_revenue_sources = _get_capacity_payment_revenue_sources(model)
+    if model.surfaceplant.plant_type.value in (PlantType.DISTRICT_HEATING, PlantType.RTES):
+        delivered = model.economics.royalty_heat_kwh(model)
+        sam_economics.thermal_energy_kwh['Geothermal heat delivered'] = delivered
+        sam_economics.thermal_energy_kwh['Auxiliary heat delivered'] = (
+            model.economics.customer_heat_kwh(model) - delivered
+        )
+        if model.surfaceplant.plant_type.value == PlantType.RTES:
+            sam_economics.thermal_energy_kwh['Heat injected into storage'] = (
+                -model.surfaceplant.AnnualHeatInjected.quantity().to('kWh/yr').magnitude
+            )
 
     # Note that this calculation is order-dependent on sam_economics.nominal_discount_rate
     sam_economics.lcoe_nominal.value = sf(
@@ -330,9 +355,8 @@ def _get_levelized_cost_non_electricity_type_nominal_usd_per_mmbtu(
     except StopIteration:
         return None
 
-    ret = levelized_cost_row[0]
-
-    return ret
+    value = levelized_cost_row[0]
+    return float('nan') if value == 'NaN' else value
 
 
 # noinspection PyUnusedLocal
@@ -578,7 +602,26 @@ def _get_utility_rate_parameters(m: Model) -> dict[str, Any]:
     return ret
 
 
-def _get_single_owner_parameters(model: Model, thermal_royalties: dict[str, np.ndarray]) -> dict[str, Any]:
+def _thermal_operating_costs_usd(model: Model) -> dict[str, np.ndarray]:
+    plant, econ = model.surfaceplant, model.economics
+    if plant.enduse_option.value != EndUseOptions.HEAT:
+        return {}
+    tariff = plant.electricity_cost_to_buy.quantity().to('USD/kWh').magnitude
+    costs = {'Well pumping electricity': plant.PumpingkWh.quantity().to('kWh/yr').magnitude * tariff}
+    if plant.plant_type.value == PlantType.HEAT_PUMP:
+        costs['Heat pump compressor electricity'] = (
+            plant.heat_pump_electricity_kwh_used.quantity().to('kWh/yr').magnitude * tariff
+        )
+    if plant.plant_type.value in (PlantType.DISTRICT_HEATING, PlantType.RTES):
+        costs['Auxiliary boiler fuel'] = econ.annualngcost.quantity().to('USD/yr').magnitude
+    if plant.plant_type.value == PlantType.RTES:
+        costs['Storage charging heat'] = econ.annual_charging_cost.quantity().to('USD/yr').magnitude
+    return costs
+
+
+def _get_single_owner_parameters(
+    model: Model, thermal_royalties: dict[str, np.ndarray], thermal_costs: dict[str, np.ndarray]
+) -> dict[str, Any]:
     """
     TODO:
         - Break out indirect costs (instead of lumping all into direct cost):
@@ -631,18 +674,8 @@ def _get_single_owner_parameters(model: Model, thermal_royalties: dict[str, np.n
     for annual_royalty in thermal_royalties.values():
         opex_by_year_usd = (np.asarray(opex_by_year_usd) + annual_royalty).tolist()
 
-    if model.surfaceplant.enduse_option.value == EndUseOptions.HEAT:
-        # For pure direct-use, pumping is a grid purchase.
-        # Create an annual array adding the specific year's pumping cost to the base O&M.
-        # TODO evaluate eventually migrating to SAM's native electricity purchase mechanisms instead
-        #  (would require refactoring GEOPHIRES generation internals to support negative production...)
-
-        elec_rate_usd_per_kwh = model.surfaceplant.electricity_cost_to_buy.quantity().to('USD/kWh').magnitude
-        annual_pumping_kwh = model.surfaceplant.PumpingkWh.quantity().to('kWh/year').magnitude
-        opex_by_year_usd = [
-            opex_by_year_usd[year_index] + annual_pumping_kwh[year_index] * elec_rate_usd_per_kwh
-            for year_index in range(model.surfaceplant.plant_lifetime.value)
-        ]
+    for cost in thermal_costs.values():
+        opex_by_year_usd = (np.asarray(opex_by_year_usd) + cost).tolist()
 
     ret['om_fixed'] = opex_by_year_usd
 
@@ -782,17 +815,25 @@ def _get_capacity_payment_revenue_sources(model: Model) -> list[CapacityPaymentR
             for it in econ_revenue_output.quantity().to('USD/year').magnitude[_pre_revenue_years_count(model) :]
         ]
 
-    if has_heat_revenue:
+    if has_heat_revenue or model.surfaceplant.plant_type.value in (
+        PlantType.HEAT_PUMP,
+        PlantType.DISTRICT_HEATING,
+        PlantType.RTES,
+    ):
         ret.append(
             CapacityPaymentRevenueSource(
                 name='Heat',
                 revenue_usd=_get_revenue_usd_series(econ.HeatRevenue),
                 price_label=f'Heat price ({econ.HeatPrice.CurrentUnits.value})',
                 price=_price_vector(econ.HeatPrice.value),
-                amount_provided_label=f'Heat provided ({model.surfaceplant.HeatkWhProduced.CurrentUnits.value})',
-                amount_provided=model.surfaceplant.HeatkWhProduced.value,
+                amount_provided_label='Heat provided (kWh)',
+                amount_provided=econ.customer_heat_kwh(model),
             )
         )
+
+    if econ.PTCHeat.Provided and econ.uses_metered_sam_heat_sales(model):
+        heat_credit = np.asarray(econ.royalty_heat_kwh(model)) * econ.PTCHeatPrice
+        ret.append(CapacityPaymentRevenueSource(name='Heat production credit', revenue_usd=heat_credit.tolist()))
 
     if has_cooling_revenue:
         # cooling_kWh_Produced's default preferred units are kWh/yr.

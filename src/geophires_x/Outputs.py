@@ -14,6 +14,7 @@ import pandas as pd
 
 import geophires_x
 import geophires_x.Model as Model
+from geophires_x.GeoPHIRESUtils import quantity
 from geophires_x.Economics import Economics
 from geophires_x.EconomicsSam import get_sam_cash_flow_profile_tabulated_output
 from geophires_x.OutputsRich import print_outputs_rich
@@ -639,7 +640,10 @@ class Outputs:
                             f'{econ.royalties_average_annual_cost.CurrentUnits.value}\n')
 
                 total_operating_cost = econ.Coam.value
-                if not econ.oamtotalfixed.Valid:
+                if is_sam_econ_model and model.surfaceplant.plant_type.value in (PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING):
+                    for annual_cost in econ.sam_economics_calculations.thermal_operating_costs_usd.values():
+                        total_operating_cost += quantity(np.mean(annual_cost), 'USD/yr').to(econ.Coam.CurrentUnits).magnitude
+                elif not econ.oamtotalfixed.Valid:
                     total_operating_cost += econ.averageannualpumpingcosts.value + econ.averageannualheatpumpelectricitycost.value
                 f.write(f'      {econ.Coam.display_name}:            {total_operating_cost:10.2f} {econ.Coam.CurrentUnits.value}\n')
 

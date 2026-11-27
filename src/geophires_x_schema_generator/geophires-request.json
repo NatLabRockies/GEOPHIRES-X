@@ -2600,6 +2600,15 @@
       "minimum": 0.0,
       "maximum": 10000.0
     },
+    "Storage Charging Heat Price": {
+      "description": "Purchase price per kWh of heat injected into SUTRA storage. Defaults to free charging heat.",
+      "type": "number",
+      "units": "USD/kWh",
+      "category": "Economics",
+      "default": 0.0,
+      "minimum": 0.0,
+      "maximum": 1.8e+30
+    },
     "AddOn Nickname": {
       "description": "If using multiple add-ons: either (1) specify this value as an array or (2) use multiple parameters suffixed with a number e.g. 'AddOn Nickname 1', 'AddOn Nickname 2', etc.",
       "type": "array",

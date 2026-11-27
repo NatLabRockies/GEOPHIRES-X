@@ -57,8 +57,7 @@ The following table describes how GEOPHIRES parameters are transformed into SAM 
 
 ### Limitations
 
-1. The following power plant types/surface applications are not supported: Heat Pump, District Heating, and Reservoir Thermal Energy Storage (SUTRA). Subcritical ORC, Supercritical ORC, Single Flash, Double Flash, Industrial heat, and Absorption Chiller power plant types are supported.
-2. Add-ons with electricity and heat are not currently supported. (Add-ons CAPEX, OPEX, and profit are supported.)
+1. Add-ons with electricity and heat are not currently supported. (Add-ons CAPEX, OPEX, and profit are supported.)
 
 ## Multiple Construction Years
 
@@ -150,6 +149,7 @@ SAM Economic Models support a variety of geothermal end-use options and surface 
 * **Direct-Use Heat**
 * **Cogeneration** (Combined Heat and Power; CHP)
 * **Cooling** (Absorption Chiller)
+* **Heat pumps, district heating and SUTRA reservoir thermal energy storage**
 
 For detailed information on how these different configurations are modeled financially, including cash flow reporting adjustments, CHP cost allocation methodologies, and configuration-specific examples, see the [SAM Economic Models: End Uses and Surface Applications documentation](SAM-EM_End-Uses-and-Surface-Applications.html).
 
