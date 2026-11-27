@@ -172,6 +172,10 @@ class SUTRAOutputs(Outputs):
                 f.write(f"      Total average annual O&M costs:                {np.average(model.economics.Coam.value):10.2f} " + model.economics.Coam.CurrentUnits.value + NL)
 
 
+                if model.economics.has_royalties:
+                    self._print_extended_economics_header(f)
+                    self._print_royalty_results(f, model.economics)
+
         except BaseException as ex:
             tb = sys.exc_info()[2]
             print(str(ex))

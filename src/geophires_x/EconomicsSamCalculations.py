@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from math import isnan
-from typing import Any
+from typing import Any, Sequence
 
 import numpy_financial as npf
 
@@ -63,6 +63,7 @@ class SamEconomicsCalculations:
     capex: OutputParameter = field(default_factory=total_capex_parameter_output_parameter)
 
     _royalties_rate_schedule: list[float] | None = None
+    production_royalties_usd: dict[str, Sequence[float]] = field(default_factory=dict)
     royalties_opex: OutputParameter = field(default_factory=royalty_cost_output_parameter)
 
     project_npv: OutputParameter = field(
@@ -166,6 +167,18 @@ class SamEconomicsCalculations:
 
         if self._royalties_rate_schedule is not None:
             ret = self._insert_royalties_rate_schedule(ret)
+
+        for product, amounts in self.production_royalties_usd.items():
+            if product == 'Electricity':  # Already reported in the production-based expense row.
+                continue
+            ret.insert(
+                _get_row_index('O&M fixed expense ($)'),
+                [
+                    f'{product} royalty included in fixed O&M ($)',
+                    *([''] * self._pre_revenue_years_count),
+                    *[round(amount) for amount in amounts],
+                ],
+            )
 
         ret = self._insert_capacity_payment_line_items(ret)
 

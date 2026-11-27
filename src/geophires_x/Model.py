@@ -287,6 +287,8 @@ class Model(object):
             self.wellbores.Calculate(self)  # model the wellbores
             self.surfaceplant.Calculate(self)  # model the surfaceplant
 
+        if len(self.economics.annual_royalty_cost.value):
+            self.economics.clear_royalty_results()
         self.economics.Calculate(self)  # model the economics
 
         self.logger.info(f'complete {__class__}: {__name__}')

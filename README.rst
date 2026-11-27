@@ -460,6 +460,10 @@ Example-specific web interface deeplinks are listed in the Link column.
      - `example_SAM-single-owner-PPA-4b.txt <tests/examples/example_SAM-single-owner-PPA-4b.txt>`__
      - `.out <tests/examples/example_SAM-single-owner-PPA-4b.out>`__
      - `link <https://gtp.scientificwebservices.com/geophires?geophires-example-id=example_SAM-single-owner-PPA-4b>`_
+   * - CHP royalties on electricity and heat sales
+     - `example_CHP_royalties.txt <tests/examples/example_CHP_royalties.txt>`__
+     - `.out <tests/examples/example_CHP_royalties.out>`__
+     -
    * - SAM Single Owner PPA: Multiple Construction Years
      - `example_SAM-single-owner-PPA-5.txt <tests/examples/example_SAM-single-owner-PPA-5.txt>`__
      - `.out <tests/examples/example_SAM-single-owner-PPA-5.out>`__

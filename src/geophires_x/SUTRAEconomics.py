@@ -88,6 +88,10 @@ class SUTRAEconomics(Economics.Economics):
                 if key in model.InputParameters:
                     ParameterReadIn = model.InputParameters[key]
 
+                    if ParameterToModify is self.royalty_revenue_basis:
+                        self.read_royalty_revenue_basis(ParameterReadIn.sValue)
+                        continue
+
                     # this should handle all the non-special cases
                     ReadParameter(ParameterReadIn, ParameterToModify, model)
 
@@ -99,9 +103,14 @@ class SUTRAEconomics(Economics.Economics):
         else:
             model.logger.info('No parameters read because no content provided')
 
+        self.royalty_revenue_basis.coerce_value_to_enum()
+        self.validate_royalty_parameters(model)
         self.sync_interest_rate(model)
 
         model.logger.info(f'Complete {__class__!s}: {sys._getframe().f_code.co_name}')
+
+    def royalty_heat_kwh(self, model):
+        return model.surfaceplant.AnnualHeatProduced.quantity().to('kWh/yr').magnitude
 
     def Calculate(self, model: Model) -> None:
         """
@@ -190,6 +199,16 @@ class SUTRAEconomics(Economics.Economics):
             / np.sum(model.surfaceplant.AnnualTotalHeatProduced.value * 1e6 * discountvector)
             * 1e8
         )  # cents/kWh
+
+        if self.has_royalties:
+            self.calculate_royalty_payments(model)
+            construction_musd = self.royalty_supplemental_payments_cost_during_construction.value
+            operating_musd = np.asarray(self.annual_royalty_cost.value[model.surfaceplant.construction_years.value:])
+            discounted_delivery_kwh = np.sum(model.surfaceplant.AnnualTotalHeatProduced.quantity()
+                                             .to('kWh/yr').magnitude * discountvector)
+            self.CCap.value += construction_musd
+            self.Coam.value += operating_musd * 1e3  # SUTRA reports annual O&M in kUSD
+            self.LCOH.value += (construction_musd + np.sum(operating_musd * discountvector)) * 1e8 / discounted_delivery_kwh
 
         self._calculate_derived_outputs(model)
         model.logger.info(f'complete {str(__class__)}: {sys._getframe().f_code.co_name}')

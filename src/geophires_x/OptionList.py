@@ -106,6 +106,32 @@ class PlantType(GeophiresInputEnum):
                 return member
 
 
+class RoyaltyRevenueBasis(GeophiresInputEnum):
+    ELECTRICITY = 1, "Electricity"
+    HEAT = 2, "Heat"
+    COOLING = 3, "Cooling"
+    ALL = 4, "All energy sales"
+
+    @classmethod
+    def from_int(cls, value):
+        for basis in cls:
+            if basis.int_value == value:
+                return basis
+        raise ValueError(f"Unknown Royalty Revenue Basis: {value}")
+
+    @classmethod
+    def from_input_string(cls, text: str) -> 'RoyaltyRevenueBasis':
+        label = text.strip().casefold()
+        for basis in cls:
+            if label in (str(basis.int_value), basis.value.casefold()):
+                return basis
+        raise ValueError(f'Unknown Royalty Revenue Basis: {text}. Expected 1 (Electricity), 2 (Heat), '
+                         '3 (Cooling), or 4 (All energy sales).')
+
+    def includes(self, product):
+        return self == self.ALL or self == product
+
+
 class EconomicModel(GeophiresInputEnum):
     FCR = 1, "Fixed Charge Rate (FCR)"
     STANDARDIZED_LEVELIZED_COST = 2, "Standard Levelized Cost"

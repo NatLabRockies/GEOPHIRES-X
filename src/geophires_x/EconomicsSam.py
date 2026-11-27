@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-from functools import lru_cache
 from math import isnan
 from pathlib import Path
 from typing import Any, Iterable
@@ -49,7 +48,7 @@ from geophires_x.EconomicsSamPreRevenue import (
     adjust_phased_schedule_to_new_length,
 )
 from geophires_x.GeoPHIRESUtils import is_float, is_int, sig_figs, quantity
-from geophires_x.OptionList import DepreciationSchedule, EconomicModel, EndUseOptions, PlantType
+from geophires_x.OptionList import DepreciationSchedule, EconomicModel, EndUseOptions, PlantType, RoyaltyRevenueBasis
 from geophires_x.Parameter import Parameter, OutputParameter, floatParameter, listParameter
 from geophires_x.Units import convertible_unit
 
@@ -112,7 +111,8 @@ def validate_read_parameters(model: Model) -> None:
         )
 
     # noinspection PyUnresolvedReferences
-    econ: 'Economics' = model.economics
+    econ = model.economics
+    econ.validate_royalty_parameters(model)
 
     econ.construction_capex_schedule.value = _validate_construction_capex_schedule(
         econ.construction_capex_schedule,
@@ -126,25 +126,6 @@ def validate_read_parameters(model: Model) -> None:
             f'{econ.bond_financing_start_year.Name} ({econ.bond_financing_start_year.value}) is earlier than '
             f'first {model.surfaceplant.construction_years.Name[:-1]} ({-1 * (construction_years - 1)}). (OK)'
         )
-
-    if econ.royalty_rate.Provided and econ.royalty_rate_schedule.Provided:
-        raise ValueError(f'Only one of {econ.royalty_rate.Name} and {econ.royalty_rate_schedule.Name} may be provided.')
-
-    if econ.royalty_rate_schedule.Provided:
-        ignored_rate_modifiers = [
-            econ.royalty_escalation_rate,
-            econ.royalty_escalation_rate_start_year,
-            econ.maximum_royalty_rate,
-        ]
-        for modifier in ignored_rate_modifiers:
-            if modifier.Provided:
-                model.logger.warning(
-                    f'{modifier.Name} provided value ({modifier.value}) will be ignored. '
-                    f'This parameter is not currently applied when {econ.royalty_rate_schedule.Name} is used.'
-                )
-                # Note that logging a warning over raising an exception is an intentional design decision to make
-                # temporarily switching/testing and/or migrating between schedule-based and rate-based more user
-                # friendly by only requiring enabling/disabling 2 parameters rather than up to 6.
 
     if econ.DoSDACGTCalculations.value:
         raise NotImplementedError(
@@ -184,8 +165,11 @@ def _validate_construction_capex_schedule(
     return capex_schedule
 
 
-@lru_cache(maxsize=12)
-def calculate_sam_economics(model: Model) -> SamEconomicsCalculations:
+def calculate_sam_economics(model: Model, *, recalculate: bool = False) -> SamEconomicsCalculations:
+    """Read the last completed result, or run SAM with the current project inputs."""
+    if not recalculate and model.economics.sam_economics_calculations is not None:
+        return model.economics.sam_economics_calculations
+
     custom_gen = CustomGeneration.new()
     grid = Grid.from_existing(custom_gen)
     utility_rate = UtilityRate.from_existing(custom_gen)
@@ -204,18 +188,17 @@ def calculate_sam_economics(model: Model) -> SamEconomicsCalculations:
                 if k != 'number_inputs':
                     module.value(k, v)
 
+    thermal_royalties = model.economics.production_royalties_usd(model, include_electricity=False)
     module_param_mappings = [
-        ('Custom Generation', _get_custom_gen_parameters, custom_gen),
-        ('Utility Rate', _get_utility_rate_parameters, utility_rate),
-        ('Single Owner', _get_single_owner_parameters, single_owner),
+        ('Custom Generation', _get_custom_gen_parameters(model), custom_gen),
+        ('Utility Rate', _get_utility_rate_parameters(model), utility_rate),
+        ('Single Owner', _get_single_owner_parameters(model, thermal_royalties), single_owner),
     ]
 
     mapping_result: list[list[Any]] = [['SAM Module', 'Parameter', 'Value']]
-    for mapping in module_param_mappings:
-        module_name = mapping[0]
-        module_params: dict[str, Any] = mapping[1](model)
+    for module_name, module_params, module in module_param_mappings:
         for k, v in module_params.items():
-            mapping[2].value(k, v)
+            module.value(k, v)
             mapping_result.append([module_name, k, v])
 
     mapping_tabulated = tabulate(mapping_result, **{'floatfmt': ',.2f'})
@@ -258,38 +241,16 @@ def calculate_sam_economics(model: Model) -> SamEconomicsCalculations:
     sam_economics.capex.value = (single_owner.Outputs.adjusted_installed_cost + _ibi_oth_usd) * 1e-6
 
     if model.economics.has_royalties:
-        combined_royalties_usd = [
-            *_pre_revenue_years_vector(model),
-            *([0] * (model.surfaceplant.plant_lifetime.value + 1)),
-        ]
-
+        production = sam_economics.production_royalties_usd
+        production.update(thermal_royalties)
         if model.economics.has_production_based_royalties:
-            # Assumes that royalties opex is the only possible O&M production-based expense - this logic will need to be
-            # updated if more O&M production-based expenses are added to SAM-EM
-            production_based_royalties_usd = [
-                *_pre_revenue_years_vector(model),
-                *[
-                    quantity(it, 'USD / year').to(sam_economics.royalties_opex.CurrentUnits).magnitude
-                    for it in _cash_flow_profile_row(
-                        cash_flow_operational_years, ROYALTIES_OPEX_CASH_FLOW_LINE_ITEM_KEY
-                    )
-                ],
-            ]
-
-            for i, annual_production_based_royalties_usd in enumerate(production_based_royalties_usd):
-                combined_royalties_usd[i] += annual_production_based_royalties_usd
-
+            # SAM's production-based expense row contains electricity royalties only.
+            # Index zero is its construction placeholder.
+            production['Electricity'] = _cash_flow_profile_row(
+                cash_flow_operational_years, ROYALTIES_OPEX_CASH_FLOW_LINE_ITEM_KEY
+            )[1:]
             sam_economics._royalties_rate_schedule = model.economics.get_royalty_rate_schedule(model)
-
-        if model.economics.royalty_supplemental_payments.Provided:
-            royalty_supplemental_payments_schedule_usd = model.economics.get_royalty_supplemental_payments_schedule_usd(
-                model
-            )
-
-            for i, annual_royalty_supplemental_payment_usd in enumerate(royalty_supplemental_payments_schedule_usd):
-                combined_royalties_usd[i] += annual_royalty_supplemental_payment_usd
-
-        sam_economics.royalties_opex.value = combined_royalties_usd
+        sam_economics.royalties_opex.value = model.economics.total_royalty_payments_usd(model, production).tolist()
 
     sam_economics.nominal_discount_rate.value, sam_economics.wacc.value = _calculate_nominal_discount_rate_and_wacc_pct(
         model, single_owner
@@ -591,10 +552,6 @@ def _pre_revenue_years_count(model: Model) -> int:
     return model.surfaceplant.construction_years.value
 
 
-def _pre_revenue_years_vector(model: Model, v: float = 0.0) -> list[float]:
-    return [v] * (_pre_revenue_years_count(model) - 1)
-
-
 def _get_utility_rate_parameters(m: Model) -> dict[str, Any]:
     econ = m.economics
 
@@ -621,7 +578,7 @@ def _get_utility_rate_parameters(m: Model) -> dict[str, Any]:
     return ret
 
 
-def _get_single_owner_parameters(model: Model) -> dict[str, Any]:
+def _get_single_owner_parameters(model: Model, thermal_royalties: dict[str, np.ndarray]) -> dict[str, Any]:
     """
     TODO:
         - Break out indirect costs (instead of lumping all into direct cost):
@@ -671,6 +628,9 @@ def _get_single_owner_parameters(model: Model) -> dict[str, Any]:
     for year_index in range(model.surfaceplant.plant_lifetime.value):
         opex_by_year_usd.append(opex_base_usd + royalty_supplemental_payments_by_year_usd[year_index])
 
+    for annual_royalty in thermal_royalties.values():
+        opex_by_year_usd = (np.asarray(opex_by_year_usd) + annual_royalty).tolist()
+
     if model.surfaceplant.enduse_option.value == EndUseOptions.HEAT:
         # For pure direct-use, pumping is a grid purchase.
         # Create an annual array adding the specific year's pumping cost to the base O&M.
@@ -715,7 +675,11 @@ def _get_single_owner_parameters(model: Model) -> dict[str, Any]:
     ppa_price_schedule_per_kWh = _get_ppa_price_schedule_per_kWh(model)
     ret['ppa_price_input'] = ppa_price_schedule_per_kWh
 
-    if model.economics.has_production_based_royalties:
+    if (
+        model.economics.has_production_based_royalties
+        and model.economics.royalty_revenue_basis.value.includes(RoyaltyRevenueBasis.ELECTRICITY)
+        and model.surfaceplant.enduse_option.value.has_electricity_component
+    ):
         ret['om_production'] = _get_royalties_variable_om_USD_per_MWh_schedule(model)
 
     # Debt/equity ratio

@@ -1748,8 +1748,39 @@
       "minimum": 0.0,
       "maximum": 1.0
     },
+    "Royalty Revenue Basis": {
+      "description": "Energy sales subject to the production royalty, valued at the sale tariff before production tax credits. 1: Electricity; 2: Heat; 3: Cooling; 4: All energy sales",
+      "type": "integer",
+      "units": null,
+      "category": "Economics",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 4,
+      "enum_values": [
+        {
+          "name": "ELECTRICITY",
+          "value": "Electricity",
+          "int_value": 1
+        },
+        {
+          "name": "HEAT",
+          "value": "Heat",
+          "int_value": 2
+        },
+        {
+          "name": "COOLING",
+          "value": "Cooling",
+          "int_value": 3
+        },
+        {
+          "name": "ALL",
+          "value": "All energy sales",
+          "int_value": 4
+        }
+      ]
+    },
     "Royalty Rate": {
-      "description": "The fraction of the project's gross annual revenue paid to the royalty holder. This is modeled as a variable production-based operating expense, reducing the developer's taxable income. It is calculated in addition to any scheduled Royalty Supplemental Payments. Note: Providing both Royalty Rate and Royalty Rate Schedule is invalid and will result in an error.",
+      "description": "The fraction of eligible gross energy sales paid to the royalty holder. This is modeled as a variable production-based operating expense, reducing the developer's taxable income. It is calculated in addition to any scheduled Royalty Supplemental Payments. Note: Providing both Royalty Rate and Royalty Rate Schedule is invalid and will result in an error.",
       "type": "number",
       "units": "",
       "category": "Economics",
