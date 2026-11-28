@@ -376,6 +376,62 @@ def test_sam_thermal_sales_expenses_and_financing(application, monkeypatch, tmp_
     assert 'SAM CASH FLOW PROFILE' in parsed.as_csv()
 
 
+def test_district_heating_contract_elections(tmp_path):
+    from geophires_x_client import GeophiresXResult
+
+    # 100 GWh of annual load. Size the wells for a steady 80 GWh and let the peaker meet the balance.
+    demand = tmp_path / 'district-demand.csv'
+    demand.write_text('MWh per day\n' + (f'{100_000 / 365}\n' * 365), encoding='utf-8')
+    params = {
+        'Economic Model': 5,
+        'District Heating Demand File Name': str(demand),
+        'District Heating Demand Data Column Number': 1,
+        'District Heating Demand Data Time Resolution': 2,
+        'Drawdown Parameter': 0,
+        'Ramey Production Wellbore Model': 0,
+        'Production Wellbore Temperature Drop': 0,
+        'Production Flow Rate per Well': 26.2399848884,
+        'Royalty Revenue Basis': 'Heat',
+        'Royalty Rate Schedule': '0.04',
+        'Royalty Supplemental Payments': '0',
+        'Production Tax Credit Heat': 0.01,
+    }
+    fixed_om = []
+    for election, expected in [(None, 160_000), ('Geothermal heat', 160_000), ('All customer heat', 200_000)]:
+        contract = {} if election is None else {'District Heating Royalty Basis': election}
+        project = simulate('example_SAM_district_heating_royalties.txt', **params, **contract)
+        econ = project.economics
+        start = project.surfaceplant.construction_years.value
+        np.testing.assert_allclose(cash_row(econ, 'Heat revenue ($)')[start:], 5_000_000, atol=1.0)
+        np.testing.assert_allclose(cash_row(econ, 'Geothermal heat delivered (kWh)')[start:], 80e6, atol=1.0)
+        np.testing.assert_allclose(cash_row(econ, 'Auxiliary heat delivered (kWh)')[start:], 20e6, atol=1.0)
+        np.testing.assert_allclose(
+            cash_row(econ, 'Heat production credit revenue ($)')[start:], 80e6 * np.array(econ.PTCHeatPrice), atol=1.0
+        )
+        np.testing.assert_allclose(cash_row(econ, 'Heat royalty included in fixed O&M ($)')[start:], expected, atol=1.0)
+        np.testing.assert_allclose(econ.annual_royalty_components['Heat'].value[start:], expected / 1e6)
+        check_holder(econ)
+        project.outputs.output_file = tmp_path / 'district.out'
+        project.outputs.PrintOutputs(project)
+        report = GeophiresXResult(project.outputs.output_file)
+        assert report.result['EXTENDED ECONOMICS']['District Heating Royalty Basis']['value'] == (
+            election or 'Geothermal heat'
+        )
+        fixed_om.append(cash_row(econ, 'O&M fixed expense ($)')[start:])
+    np.testing.assert_allclose(fixed_om[1], fixed_om[0])
+    np.testing.assert_allclose(fixed_om[2] - fixed_om[0], 40_000, atol=1.0)
+
+    electricity_only = simulate(
+        'example_SAM_district_heating_royalties.txt',
+        **(params | {'Royalty Revenue Basis': 'Electricity', 'District Heating Royalty Basis': 2}),
+    )
+    np.testing.assert_allclose(electricity_only.economics.annual_royalty_cost.value, 0)
+    with pytest.raises(ValueError, match='Unknown District Heating Royalty Basis'):
+        simulate(
+            'example_SAM_district_heating_royalties.txt', **params, **{'District Heating Royalty Basis': 'invalid'}
+        )
+
+
 @pytest.mark.parametrize('file', ['example10_HP.txt', 'example12_DH.txt', 'SUTRAExample1.txt'])
 def test_same_heat_contract_across_economic_models(file, monkeypatch):
     import geophires_x
@@ -387,6 +443,8 @@ def test_same_heat_contract_across_economic_models(file, monkeypatch):
         'Royalty Supplemental Payments': '0.5, 0, 0.1',
         'Construction Years': 2,
     }
+    if file == 'example12_DH.txt':
+        params['District Heating Royalty Basis'] = 2
     reference = simulate(file, **params, **{'Economic Model': 5}).economics
     for economic_model in [2] if file.startswith('SUTRA') else [1, 2, 3]:
         econ = simulate(file, **params, **{'Economic Model': economic_model}).economics

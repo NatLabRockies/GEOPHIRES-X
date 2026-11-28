@@ -896,6 +896,8 @@ class Outputs:
                     if not extended_economics_header_printed:
                         self._print_extended_economics_header(f_)
 
+                    if model.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING:
+                        f_.write(f"      {econ.district_heating_royalty_basis.Name}: {econ.district_heating_royalty_basis.value.value}\n")
                     self._print_royalty_results(f_, econ)
 
             sdac_df = pd.DataFrame()

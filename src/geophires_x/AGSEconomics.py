@@ -171,10 +171,10 @@ class AGSEconomics(Economics.Economics):
             return model.surfaceplant.Annual_electricity_production - model.surfaceplant.Annual_pumping_power
         return super().royalty_electricity_kwh(model)
 
-    def royalty_heat_kwh(self, model):
+    def geothermal_heat_delivered_kwh(self, model):
         if self.econmodel.value == EconomicModel.CLGS:
             return model.surfaceplant.Annual_heat_production
-        return super().royalty_heat_kwh(model)
+        return super().geothermal_heat_delivered_kwh(model)
 
     def Calculate(self, model: Model) -> None:
         """

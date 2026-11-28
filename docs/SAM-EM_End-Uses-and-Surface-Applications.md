@@ -106,15 +106,22 @@ SAM execution.
 
 ## Heat pumps, district heating and storage
 
-Set `Economic Model, 5` and `End-Use Option, 2`. GEOPHIRES simulates the equipment and passes annual sales and expenses to SAM Single Owner. The heat tariff applies to heat delivered to customers. The same customer deliveries form the denominator of nominal LCOH, including in a year with a zero sale price. Selecting `Royalty Revenue Basis, Heat` applies the contract to the eligible deliveries below. Any heat production credit is shown separately and uses the eligible heat quantity.
+Set `Economic Model, 5` and `End-Use Option, 2`. GEOPHIRES simulates the equipment and passes annual sales and expenses to SAM Single Owner. The heat tariff applies to heat delivered to customers. The same customer deliveries form the denominator of nominal LCOH, including in a year with a zero sale price. Selecting `Royalty Revenue Basis, Heat` applies the contract to the eligible deliveries below. The heat production credit appears separately. For district heating it uses geothermal deliveries under either royalty election.
 
 | Application | Customer sales | Heat eligible for royalties | Operating purchases |
 |---|---|---|---|
 | Heat pump (type 6) | Useful heat at the outlet of the heat pump | Useful outlet heat | Compressor electricity and well-pumping electricity, each at the purchase tariff |
-| District heating (type 7) | All heat supplied to meet network demand | Demand met by geothermal heat | Well-pumping electricity and boiler fuel. Boiler fuel input is the peaker's useful output divided by its efficiency. Network capital and maintenance remain in the project costs. |
+| District heating (type 7) | All heat supplied to meet network demand | Geothermal deliveries by default, or all customer heat under the contract election | Well-pumping electricity and boiler fuel. Boiler fuel input is the peaker's useful output divided by its efficiency. Network capital and maintenance remain in the project costs. |
 | Reservoir thermal energy storage (type 8, reservoir model 7) | Heat supplied to meet positive SUTRA customer demand | Recovered storage heat delivered to customers | Charging heat, well-pumping electricity and auxiliary boiler fuel |
 
-For example, a district selling 100 GWh at $50/MWh earns $5 million. If geothermal heat supplies 80 GWh and a gas boiler supplies 20 GWh, a 4% royalty pays $160,000. The SAM cash-flow report shows annual deliveries by source and the purchases included in fixed O&M. The component rows are explanatory and already included in the SAM totals.
+When `Royalty Revenue Basis` includes heat, set `District Heating Royalty Basis` to the number or label in the table. It applies only to district heating. A district selling 100 GWh at $50/MWh earns $5 million under either election. With 80 GWh of geothermal deliveries, 20 GWh from an auxiliary boiler, and a 4% royalty, the annual payments are:
+
+| District Heating Royalty Basis | Eligible sales | Annual royalty |
+|---|---:|---:|
+| 1 (Geothermal heat, default) | $4,000,000 | $160,000 |
+| 2 (All customer heat) | $5,000,000 | $200,000 |
+
+Set `District Heating Royalty Basis, All customer heat` to include boiler deliveries. The SAM cash-flow report shows annual deliveries by source and the purchases included in fixed O&M. The component rows are explanatory and already included in the SAM totals.
 
 ### Storage charging and discharge
 

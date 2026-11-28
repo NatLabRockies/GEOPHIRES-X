@@ -476,6 +476,10 @@ class GeophiresXResult:
         if sdacgt_profile is not None:
             self.result['S-DAC-GT PROFILE'] = sdacgt_profile
 
+        district_basis = self._get_result_field('District Heating Royalty Basis', is_string_value_field=True)
+        if district_basis is not None:
+            self.result['EXTENDED ECONOMICS']['District Heating Royalty Basis'] = district_basis
+
         if any(line.strip() == '*  ROYALTY PAYMENT PROFILE  *' for line in self._lines):
             lines = self._get_profile_lines('ROYALTY PAYMENT PROFILE')
             rows = [line.split() for line in lines[2:] if line.strip()]

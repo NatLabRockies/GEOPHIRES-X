@@ -106,8 +106,9 @@ class SUTRAEconomics(Economics.Economics):
                 if key in model.InputParameters:
                     ParameterReadIn = model.InputParameters[key]
 
-                    if ParameterToModify is self.royalty_revenue_basis:
-                        self.read_royalty_revenue_basis(ParameterReadIn.sValue)
+                    if ParameterToModify is self.royalty_revenue_basis or ParameterToModify is self.district_heating_royalty_basis:
+                        ParameterToModify.value = ParameterToModify.ValuesEnum.from_input_string(ParameterReadIn.sValue)
+                        ParameterToModify.Provided = True
                         continue
 
                     # this should handle all the non-special cases
@@ -122,6 +123,7 @@ class SUTRAEconomics(Economics.Economics):
             model.logger.info('No parameters read because no content provided')
 
         self.royalty_revenue_basis.coerce_value_to_enum()
+        self.district_heating_royalty_basis.coerce_value_to_enum()
         self.validate_royalty_parameters(model)
         self.sync_interest_rate(model)
 
@@ -130,7 +132,7 @@ class SUTRAEconomics(Economics.Economics):
     def customer_heat_kwh(self, model):
         return model.surfaceplant.AnnualTotalHeatProduced.quantity().to('kWh/yr').magnitude
 
-    def royalty_heat_kwh(self, model):
+    def geothermal_heat_delivered_kwh(self, model):
         return model.surfaceplant.AnnualRecoveredHeatDelivered.quantity().to('kWh/yr').magnitude
 
     def Calculate(self, model: Model) -> None:

@@ -132,6 +132,24 @@ class RoyaltyRevenueBasis(GeophiresInputEnum):
         return self == self.ALL or self == product
 
 
+class DistrictHeatingRoyaltyBasis(GeophiresInputEnum):
+    GEOTHERMAL = 1, "Geothermal heat"
+    ALL_CUSTOMER_HEAT = 2, "All customer heat"
+
+    @classmethod
+    def from_int(cls, value):
+        return cls.from_input_string(str(value))
+
+    @classmethod
+    def from_input_string(cls, text):
+        label = text.strip().casefold()
+        for basis in cls:
+            if label in (str(basis.int_value), basis.value.casefold()):
+                return basis
+        raise ValueError(f"Unknown District Heating Royalty Basis: {text}. "
+                         "Expected 1 (Geothermal heat) or 2 (All customer heat).")
+
+
 class EconomicModel(GeophiresInputEnum):
     FCR = 1, "Fixed Charge Rate (FCR)"
     STANDARDIZED_LEVELIZED_COST = 2, "Standard Levelized Cost"

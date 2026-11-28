@@ -1,4 +1,6 @@
-# All customer deliveries earn sales revenue. Only geothermal deliveries earn royalties.
+# All customer deliveries earn sales revenue. By default only geothermal deliveries earn royalties.
+# To include auxiliary boiler deliveries, uncomment the next line.
+# District Heating Royalty Basis, All customer heat
 Power Plant Type, 7
 Reservoir Model, 4
 Reservoir Depth, 3.5

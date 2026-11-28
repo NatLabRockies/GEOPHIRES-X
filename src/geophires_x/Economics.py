@@ -22,7 +22,7 @@ from geophires_x.EconomicsUtils import BuildPricingModel, end_price_or_max, wacc
 from geophires_x.ParameterUtils import expand_schedule_dsl, CALCULATED_PARAMETER_PLACEHOLDER_VALUE
 from geophires_x.GeoPHIRESUtils import quantity
 from geophires_x.OptionList import Configuration, WellDrillingCostCorrelation, EconomicModel, EndUseOptions, PlantType, \
-    _WellDrillingCostCorrelationCitation, DepreciationSchedule, RoyaltyRevenueBasis
+    _WellDrillingCostCorrelationCitation, DepreciationSchedule, RoyaltyRevenueBasis, DistrictHeatingRoyaltyBasis
 from geophires_x.Parameter import intParameter, floatParameter, OutputParameter, ReadParameter, boolParameter, \
     coerce_int_params_to_enum_values, listParameter, Parameter
 from geophires_x.SurfacePlantUtils import MAX_CONSTRUCTION_YEARS
@@ -1062,6 +1062,15 @@ class Economics:
             UnitType=Units.NONE,
             ToolTipText='Energy sales subject to the production royalty, valued at the sale tariff before '
                         'production tax credits. ' + '; '.join(f'{b.int_value}: {b.value}' for b in RoyaltyRevenueBasis)
+        )
+        self.district_heating_royalty_basis = self.ParameterDict['District Heating Royalty Basis'] = intParameter(
+            'District Heating Royalty Basis',
+            DefaultValue=DistrictHeatingRoyaltyBasis.GEOTHERMAL.int_value,
+            AllowableRange=[basis.int_value for basis in DistrictHeatingRoyaltyBasis],
+            ValuesEnum=DistrictHeatingRoyaltyBasis,
+            UnitType=Units.NONE,
+            ToolTipText='District heating sales covered when the production royalty includes heat. '
+                        '1 = Geothermal heat (default). 2 = All customer heat, including auxiliary boiler deliveries.',
         )
         self.royalty_rate = self.ParameterDict[self.royalty_rate.Name] = floatParameter(
             'Royalty Rate',
@@ -2732,8 +2741,9 @@ class Economics:
                 if key in model.InputParameters:
                     ParameterReadIn = model.InputParameters[key]
 
-                    if ParameterToModify is self.royalty_revenue_basis:
-                        self.read_royalty_revenue_basis(ParameterReadIn.sValue)
+                    if ParameterToModify is self.royalty_revenue_basis or ParameterToModify is self.district_heating_royalty_basis:
+                        ParameterToModify.value = ParameterToModify.ValuesEnum.from_input_string(ParameterReadIn.sValue)
+                        ParameterToModify.Provided = True
                         continue
 
                     # this should handle all the non-special cases
@@ -3965,10 +3975,6 @@ class Economics:
                                                    self.CarbonEscalationStart.value, self.CarbonEscalationRate.value,
                                                    self.PTCCarbonPrice)
 
-    def read_royalty_revenue_basis(self, value: str):
-        self.royalty_revenue_basis.value = RoyaltyRevenueBasis.from_input_string(value)
-        self.royalty_revenue_basis.Provided = True
-
     def validate_royalty_parameters(self, model):
         if self.royalty_rate.Provided and self.royalty_rate_schedule.Provided:
             raise ValueError(f'Only one of {self.royalty_rate.Name} and {self.royalty_rate_schedule.Name} may be provided.')
@@ -4003,12 +4009,18 @@ class Economics:
         return (self.econmodel.value == EconomicModel.SAM_SINGLE_OWNER_PPA and
                 model.surfaceplant.plant_type.value in (PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING, PlantType.RTES))
 
-    def royalty_heat_kwh(self, model):
+    def geothermal_heat_delivered_kwh(self, model):
         plant = model.surfaceplant
         if plant.plant_type.value == PlantType.DISTRICT_HEATING:
             # The daily dispatch splits metered customer demand between the two sources.
             return self.customer_heat_kwh(model) - plant.annual_ng_demand.quantity().to('kWh/yr').magnitude
         return plant.HeatkWhProduced.value
+
+    def royalty_heat_kwh(self, model):
+        if (model.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING and
+                self.district_heating_royalty_basis.value == DistrictHeatingRoyaltyBasis.ALL_CUSTOMER_HEAT):
+            return self.customer_heat_kwh(model)
+        return self.geothermal_heat_delivered_kwh(model)
 
     def production_royalties_usd(self, model: Model, *, include_electricity: bool) -> dict[str, np.ndarray]:
         """Operating-year royalties by saleable product. SAM prices electricity through its PPA."""
@@ -4220,7 +4232,7 @@ class Economics:
                  self.CarbonThatWouldHaveBeenProducedTotal.value = CalculateCarbonRevenue(model,
                       model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
                       self.CarbonPrice.value, self.GridCO2Intensity.value, self.NaturalGasCO2Intensity.value,
-                      model.surfaceplant.NetkWhProduced.value, self.royalty_heat_kwh(model)
+                      model.surfaceplant.NetkWhProduced.value, self.geothermal_heat_delivered_kwh(model)
                       if self.econmodel.value == EconomicModel.SAM_SINGLE_OWNER_PPA else model.surfaceplant.HeatkWhProduced.value)
                 for i in range(model.surfaceplant.construction_years.value, model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value, 1):
                     self.TotalRevenue.value[i] = self.TotalRevenue.value[i] + self.CarbonRevenue.value[i]

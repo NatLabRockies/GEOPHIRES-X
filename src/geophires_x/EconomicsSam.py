@@ -284,7 +284,7 @@ def calculate_sam_economics(model: Model, *, recalculate: bool = False) -> SamEc
     if _has_capacity_payment_revenue_sources(model):
         sam_economics.capacity_payment_revenue_sources = _get_capacity_payment_revenue_sources(model)
     if model.surfaceplant.plant_type.value in (PlantType.DISTRICT_HEATING, PlantType.RTES):
-        delivered = model.economics.royalty_heat_kwh(model)
+        delivered = model.economics.geothermal_heat_delivered_kwh(model)
         sam_economics.thermal_energy_kwh['Geothermal heat delivered'] = delivered
         sam_economics.thermal_energy_kwh['Auxiliary heat delivered'] = (
             model.economics.customer_heat_kwh(model) - delivered
@@ -832,7 +832,7 @@ def _get_capacity_payment_revenue_sources(model: Model) -> list[CapacityPaymentR
         )
 
     if econ.PTCHeat.Provided and econ.uses_metered_sam_heat_sales(model):
-        heat_credit = np.asarray(econ.royalty_heat_kwh(model)) * econ.PTCHeatPrice
+        heat_credit = np.asarray(econ.geothermal_heat_delivered_kwh(model)) * econ.PTCHeatPrice
         ret.append(CapacityPaymentRevenueSource(name='Heat production credit', revenue_usd=heat_credit.tolist()))
 
     if has_cooling_revenue:

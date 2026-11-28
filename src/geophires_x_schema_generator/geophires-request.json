@@ -1779,6 +1779,27 @@
         }
       ]
     },
+    "District Heating Royalty Basis": {
+      "description": "District heating sales covered when the production royalty includes heat. 1 = Geothermal heat (default). 2 = All customer heat, including auxiliary boiler deliveries.",
+      "type": "integer",
+      "units": null,
+      "category": "Economics",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 2,
+      "enum_values": [
+        {
+          "name": "GEOTHERMAL",
+          "value": "Geothermal heat",
+          "int_value": 1
+        },
+        {
+          "name": "ALL_CUSTOMER_HEAT",
+          "value": "All customer heat",
+          "int_value": 2
+        }
+      ]
+    },
     "Royalty Rate": {
       "description": "The fraction of eligible gross energy sales paid to the royalty holder. This is modeled as a variable production-based operating expense, reducing the developer's taxable income. It is calculated in addition to any scheduled Royalty Supplemental Payments. Note: Providing both Royalty Rate and Royalty Rate Schedule is invalid and will result in an error.",
       "type": "number",
