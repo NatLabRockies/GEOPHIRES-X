@@ -423,7 +423,7 @@ def test_district_heating_contract_elections(tmp_path):
 
     electricity_only = simulate(
         'example_SAM_district_heating_royalties.txt',
-        **(params | {'Royalty Revenue Basis': 'Electricity', 'District Heating Royalty Basis': 2}),
+        **{**params, 'Royalty Revenue Basis': 'Electricity', 'District Heating Royalty Basis': 2},
     )
     np.testing.assert_allclose(electricity_only.economics.annual_royalty_cost.value, 0)
     with pytest.raises(ValueError, match='Unknown District Heating Royalty Basis'):
