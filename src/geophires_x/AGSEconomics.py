@@ -166,6 +166,16 @@ class AGSEconomics(Economics.Economics):
         model.logger.info(f'complete {__class__!s}: {sys._getframe().f_code.co_name}')
         return self.error
 
+    def royalty_electricity_kwh(self, model):
+        if self.econmodel.value == EconomicModel.CLGS:
+            return model.surfaceplant.Annual_electricity_production - model.surfaceplant.Annual_pumping_power
+        return super().royalty_electricity_kwh(model)
+
+    def geothermal_heat_delivered_kwh(self, model):
+        if self.econmodel.value == EconomicModel.CLGS:
+            return model.surfaceplant.Annual_heat_production
+        return super().geothermal_heat_delivered_kwh(model)
+
     def Calculate(self, model: Model) -> None:
         """
         The calculate function verifies, initializes, and calculate the values for the AGS model
@@ -209,6 +219,11 @@ class AGSEconomics(Economics.Economics):
             elif model.surfaceplant.enduse_option.value == EndUseOptions.ELECTRICITY:
                 self.OPEX_Plant = self.O_and_M_cost_plant.value * self.CAPEX_Surface_Plant  # Annual plant O&M cost [M$/year]
 
+            if self.has_royalties:
+                self.calculate_royalty_payments(model)
+                self.TotalCAPEX += self.royalty_supplemental_payments_cost_during_construction.value
+                self.OPEX_Plant = self.OPEX_Plant + np.asarray(
+                    self.annual_royalty_cost.value[model.surfaceplant.construction_years.value:])
             self.AverageOPEX_Plant = np.average(self.OPEX_Plant)
 
             # Calculate LCO(H)(E)

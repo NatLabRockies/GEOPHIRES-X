@@ -14,6 +14,7 @@ import pandas as pd
 
 import geophires_x
 import geophires_x.Model as Model
+from geophires_x.GeoPHIRESUtils import quantity
 from geophires_x.Economics import Economics
 from geophires_x.EconomicsSam import get_sam_cash_flow_profile_tabulated_output
 from geophires_x.OutputsRich import print_outputs_rich
@@ -599,7 +600,7 @@ class Outputs:
                 f.write(f'      {capex_label}{capex_param.value:10.2f} {capex_param.CurrentUnits.value}\n')
 
                 if model.economics.econmodel.value == EconomicModel.FCR:
-                    f.write(f'      Annualized capital costs:                         {(model.economics.CCap.value*(1+model.economics.inflrateconstruction.value)*model.economics.FCR.value):10.2f} ' + model.economics.CCap.CurrentUnits.value + NL)
+                    f.write(f'      Annualized capital costs:                         {((econ.CCap.value + econ.inflation_cost_during_construction.quantity().to(econ.CCap.CurrentUnits).magnitude) * econ.FCR.value):10.2f} ' + model.economics.CCap.CurrentUnits.value + NL)
 
                 f.write(NL)
                 f.write(NL)
@@ -633,13 +634,18 @@ class Outputs:
                         aoc_label = Outputs._field_label(model.addeconomics.AddOnOPEXTotalPerYear.display_name, 47)
                         f.write(f'         {aoc_label}{model.addeconomics.AddOnOPEXTotalPerYear.value:10.2f} {model.addeconomics.AddOnOPEXTotalPerYear.CurrentUnits.value}\n')
 
-                    if econ.has_production_based_royalties:
-                        royalties_label = Outputs._field_label(econ.royalties_average_annual_cost.display_name, 47)
-                        f.write(f'         {royalties_label}{econ.royalties_average_annual_cost.value:10.2f} {econ.royalties_average_annual_cost.CurrentUnits.value}\n')
+                if econ.has_royalties and (econ.has_production_based_royalties or not is_sam_econ_model):
+                    royalties_label = Outputs._field_label(econ.royalties_average_annual_cost.display_name, 47)
+                    f.write(f'         {royalties_label}{econ.royalties_average_annual_cost.value:10.2f} '
+                            f'{econ.royalties_average_annual_cost.CurrentUnits.value}\n')
 
-                    f.write(f'      {econ.Coam.display_name}:            {(econ.Coam.value + econ.averageannualpumpingcosts.value + econ.averageannualheatpumpelectricitycost.value):10.2f} {econ.Coam.CurrentUnits.value}\n')
-                else:
-                    f.write(f'      {econ.Coam.display_name}:            {econ.Coam.value:10.2f} {econ.Coam.CurrentUnits.value}\n')
+                total_operating_cost = econ.Coam.value
+                if is_sam_econ_model and model.surfaceplant.plant_type.value in (PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING):
+                    for annual_cost in econ.sam_economics_calculations.thermal_operating_costs_usd.values():
+                        total_operating_cost += quantity(np.mean(annual_cost), 'USD/yr').to(econ.Coam.CurrentUnits).magnitude
+                elif not econ.oamtotalfixed.Valid:
+                    total_operating_cost += econ.averageannualpumpingcosts.value + econ.averageannualheatpumpelectricitycost.value
+                f.write(f'      {econ.Coam.display_name}:            {total_operating_cost:10.2f} {econ.Coam.CurrentUnits.value}\n')
 
                 f.write('\n\n                           ***SURFACE EQUIPMENT SIMULATION RESULTS***\n\n')
 
@@ -890,14 +896,9 @@ class Outputs:
                     if not extended_economics_header_printed:
                         self._print_extended_economics_header(f_)
 
-                    for royalty_output in [
-                        econ.royalty_holder_npv,
-                        econ.royalty_holder_annual_revenue,
-                        econ.royalty_holder_total_revenue
-                    ]:
-                        label = Outputs._field_label(royalty_output.display_name, 49)
-                        f_.write(
-                            f'      {label}{royalty_output.value:10.2f} {royalty_output.CurrentUnits.value}\n')
+                    if model.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING:
+                        f_.write(f"      {econ.district_heating_royalty_basis.Name}: {econ.district_heating_royalty_basis.value.value}\n")
+                    self._print_royalty_results(f_, econ)
 
             sdac_df = pd.DataFrame()
             sdac_results = []
@@ -990,13 +991,21 @@ class Outputs:
                 ')    (' + o(econ.TotalCummRevenue).CurrentUnits.value + ')\n')
         f.write(
             '________________________________________________________________________________________________________________________________________________________________________________________' + NL)
+        operating_cost = o(econ.Coam)
+        annual_royalty_adjustment = None
+        if econ.has_royalties and econ.econmodel.value != EconomicModel.SAM_SINGLE_OWNER_PPA:
+            annual_royalty_adjustment = (
+                econ.annual_royalty_cost.quantity().to(operating_cost.CurrentUnits).magnitude
+                - econ.royalties_average_annual_cost.quantity().to(operating_cost.CurrentUnits).magnitude)
         # running years...
         for ii in range(0, (
             model.surfaceplant.construction_years.value + model.surfaceplant.plant_lifetime.value), 1):
             if ii < model.surfaceplant.construction_years.value:
                 opex = 0.0  # zero out the OPEX during construction years
             else:
-                opex = o(econ.Coam).value
+                opex = operating_cost.value
+                if annual_royalty_adjustment is not None:
+                    opex += annual_royalty_adjustment[ii]
             f.write(
                 f'{ii:3.0f}     {o(econ.ElecPrice).value[ii]:5.2f}          {o(econ.ElecRevenue).value[ii]:5.2f}  {o(econ.ElecCummRevenue).value[ii]:5.2f}     |   {o(econ.HeatPrice).value[ii]:5.2f}    {o(econ.HeatRevenue).value[ii]:5.2f}        {o(econ.HeatCummRevenue).value[ii]:5.2f}    |   {o(econ.CoolingPrice).value[ii]:5.2f}    {o(econ.CoolingRevenue).value[ii]:5.2f}        {o(econ.CoolingCummRevenue).value[ii]:5.2f}     |   {o(econ_CarbonPrice).value[ii]:5.2f}    {o(econ_CarbonRevenue).value[ii]:5.2f}        {o(econ_CarbonCummCashFlow).value[ii]:5.2f}     | {opex:5.2f}     {o(econ.TotalRevenue).value[ii]:5.2f}     {o(econ.TotalCummRevenue).value[ii]:5.2f}\n')
         f.write(NL)
@@ -1055,6 +1064,21 @@ class Outputs:
         ret += '\n'
 
         return ret
+
+    @staticmethod
+    def _print_royalty_results(report, econ):
+        for output in (econ.royalty_holder_npv, econ.royalty_holder_annual_revenue, econ.royalty_holder_total_revenue):
+            label = Outputs._field_label(output.display_name, 49)
+            report.write(f'      {label}{output.value:10.2f} {output.CurrentUnits.value}\n')
+
+        if econ.econmodel.value != EconomicModel.SAM_SINGLE_OWNER_PPA or econ.royalty_revenue_basis.Provided:
+            report.write('\n                    *  ROYALTY PAYMENT PROFILE  *\n')
+            report.write('Year since start   Electricity (MUSD)   Heat (MUSD)   Cooling (MUSD)   Supplemental (MUSD)   Total (MUSD)\n')
+            columns = [p.quantity().to('MUSD/yr').magnitude for p in econ.annual_royalty_components.values()]
+            columns.append(econ.annual_royalty_cost.quantity().to('MUSD/yr').magnitude)
+            for year, payments in enumerate(zip(*columns)):
+                report.write(f'{year:16d}' + ''.join(f' {payment:17.6f}' for payment in payments) + '\n')
+            report.write('\n')
 
     def _print_extended_economics_header(self, f_output_file: TextIOWrapper | None = None) -> None:
         """

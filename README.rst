@@ -460,6 +460,22 @@ Example-specific web interface deeplinks are listed in the Link column.
      - `example_SAM-single-owner-PPA-4b.txt <tests/examples/example_SAM-single-owner-PPA-4b.txt>`__
      - `.out <tests/examples/example_SAM-single-owner-PPA-4b.out>`__
      - `link <https://gtp.scientificwebservices.com/geophires?geophires-example-id=example_SAM-single-owner-PPA-4b>`_
+   * - CHP royalties on electricity and heat sales
+     - `example_CHP_royalties.txt <tests/examples/example_CHP_royalties.txt>`__
+     - `.out <tests/examples/example_CHP_royalties.out>`__
+     -
+   * - SAM Heat pump with royalties
+     - `example_SAM_heat_pump_royalties.txt <tests/examples/example_SAM_heat_pump_royalties.txt>`__
+     - `.out <tests/examples/example_SAM_heat_pump_royalties.out>`__
+     -
+   * - SAM District heating with royalties
+     - `example_SAM_district_heating_royalties.txt <tests/examples/example_SAM_district_heating_royalties.txt>`__
+     - `.out <tests/examples/example_SAM_district_heating_royalties.out>`__
+     -
+   * - SAM SUTRA thermal storage with royalties
+     - `example_SAM_storage_royalties.txt <tests/examples/example_SAM_storage_royalties.txt>`__
+     - `.out <tests/examples/example_SAM_storage_royalties.out>`__
+     -
    * - SAM Single Owner PPA: Multiple Construction Years
      - `example_SAM-single-owner-PPA-5.txt <tests/examples/example_SAM-single-owner-PPA-5.txt>`__
      - `.out <tests/examples/example_SAM-single-owner-PPA-5.out>`__
