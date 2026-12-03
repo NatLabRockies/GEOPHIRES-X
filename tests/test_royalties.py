@@ -11,6 +11,10 @@ EXAMPLES = Path(__file__).parent / 'examples'
 
 
 def simulate(file, **params):
+    from geophires_x.Reservoir import Reservoir
+
+    # Each scenario builds a new model. Release prior runs held by the reservoir calculation cache.
+    Reservoir.Calculate.cache_clear()
     return sam_tests.EconomicsSamTestCase._new_model(EXAMPLES / file, params)
 
 
