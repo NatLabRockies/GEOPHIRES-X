@@ -11,6 +11,11 @@ Model: [Power Purchase Agreement (PPA): Single owner](https://sam.nrel.gov/finan
 
 ### Parameters
 
+To set the price received for selling generated electricity, use `Starting Electricity Sale Price`.
+SAM uses the resulting yearly sell-price schedule as the PPA price.
+`Electricity Rate` sets the purchase price of electricity used to calculate grid pumping costs for direct-use heat.
+In that case, GEOPHIRES adds the pumping costs to fixed O&M.
+
 The following table describes how GEOPHIRES parameters are transformed into SAM parameters, as implemented in
 [EconomicsSam.py](https://github.com/softwareengineerprogrammer/GEOPHIRES/blob/274786e6799d32dad3f42a2a04297818b811f24c/src/geophires_x/EconomicsSam.py#L135-L195).
 (Note that the source code implementation determines actual behavior in the case of any discrepancies.)
