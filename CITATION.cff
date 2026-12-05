@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use GEOPHIRES-X, please cite it using the metadata below, and the papers listed under references."
+title: "GEOPHIRES-X"
+type: software
+authors:
+  - name: "GEOPHIRES-X contributors"
+repository-code: "https://github.com/NatLabRockies/GEOPHIRES-X"
+version: "3.21.2"
+date-released: "2026-11-28"
+keywords:
+  - geothermal
+  - techno-economic modeling
+  - enhanced geothermal systems
+references:
+  - type: article
+    title: "GEOPHIRES v2.0: updated geothermal techno-economic simulation tool"
+    authors:
+      - family-names: Beckers
+        given-names: Koenraad F.
+      - family-names: McCabe
+        given-names: Kevin
+    journal: "Geothermal Energy"
+    volume: 7
+    year: 2019
+    doi: "10.1186/s40517-019-0119-6"
+  - type: conference-paper
+    title: "Enhancing GEOPHIRES for Techno-Economic Modeling: Tool Updates and Cross-Platform Integration"
+    authors:
+      - family-names: Pauling
+        given-names: Hannah
+      - family-names: Pezzino
+        given-names: Jonathan
+    collection-title: "GRC Transactions"
+    volume: 49
+    year: 2025
