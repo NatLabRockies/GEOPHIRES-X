@@ -1,6 +1,7 @@
 import math
-import unittest
 from pathlib import Path
+
+import numpy as np
 
 from tests.base_test_case import BaseTestCase
 
@@ -134,14 +135,18 @@ class CylindricalReservoirTestCase(BaseTestCase):
         )
         assert expected_density == reservoir.rhowater.value
 
-    @unittest.skip('FIXME requires review of expected value')
-    def test_calculate_temperature_outflow_end(self):
-        """Calculates the temperature of the rock at the outflow end of the cylindrical reservoir"""
+    def test_reservoir_temperature_history_uses_inflow_depth(self):
         model = self._new_model_with_cylindrical_reservoir()
         reservoir = model.reserv
+        reservoir.Tsurf.value = 15.0
+        reservoir.gradient.value[0] = 0.05  # °C/m
+        reservoir.InputDepth.value = 3.0  # km
+        reservoir.OutputDepth.value = 4.0  # km
         reservoir.Calculate(model)
-        expected_temperature = reservoir.Tsurf.value + (reservoir.gradient.value[0] * (reservoir.depth.value * 1000.0))
-        assert reservoir.Tresoutput.value[-1] == expected_temperature
+
+        # Each time step starts at the inflow rock temperature: 15 °C + 3 km * 50 °C/km.
+        expected_history = np.full(len(reservoir.timevector.value), 165.0)
+        np.testing.assert_allclose(reservoir.Tresoutput.value, expected_history)
 
     def test_calculate_initial_heat_content_min_values(self):
         """Calculates the initial reservoir heat content with minimum values"""

@@ -403,6 +403,14 @@ def CalculateLCOELCOHLCOC(econ, model: Model) -> tuple[float, float, float]:
 
         return CCap_elec + construction_inflation_cost_elec, CCap_heat + construction_inflation_cost_heat
 
+    combined = model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING
+    heat_for_levelized_cost = model.surfaceplant.HeatkWhProduced.value
+    if combined:
+        # Allocate project costs by geothermal heat share. Undo the COP only for this denominator.
+        heat_for_levelized_cost = heat_for_levelized_cost + (
+            model.surfaceplant.cooling_kWh_Produced.value / model.surfaceplant.absorption_chiller_cop.value
+        )
+
     # Calculate LCOE/LCOH/LCOC
     if econ.econmodel.value == EconomicModel.FCR:
         capex_total_plus_infl = _capex_total_plus_construction_inflation()
@@ -414,7 +422,7 @@ def CalculateLCOELCOHLCOC(econ, model: Model) -> tuple[float, float, float]:
               model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]):
             LCOH = (econ.FCR.value * capex_total_plus_infl + econ.Coam.value +
                     econ.averageannualpumpingcosts.value) / np.average(
-                model.surfaceplant.HeatkWhProduced.value) * 1E8  # cents/kWh
+                heat_for_levelized_cost) * 1E8  # cents/kWh
             LCOH = LCOH * 2.931  # $/Million Btu
         # co-gen
         elif model.surfaceplant.enduse_option.value.is_cogeneration_end_use_option:
@@ -453,7 +461,7 @@ def CalculateLCOELCOHLCOC(econ, model: Model) -> tuple[float, float, float]:
                 model.surfaceplant.PumpingkWh.value) * model.surfaceplant.electricity_cost_to_buy.value / 1E6  # M$/year
             LCOH = (capex_total_plus_infl + np.sum((
                 econ.Coam.value + model.surfaceplant.PumpingkWh.value * model.surfaceplant.electricity_cost_to_buy.value / 1E6) * discount_vector)) / np.sum(
-                model.surfaceplant.HeatkWhProduced.value * discount_vector) * 1E8  # cents/kWh
+                heat_for_levelized_cost * discount_vector) * 1E8  # cents/kWh
             LCOH = LCOH * 2.931  # $/MMBTU
 
         # co-gen
@@ -537,7 +545,7 @@ def CalculateLCOELCOHLCOC(econ, model: Model) -> tuple[float, float, float]:
             PumpingCosts = model.surfaceplant.PumpingkWh.value * model.surfaceplant.electricity_cost_to_buy.value / 1E6
             NPV_oandm = np.sum((econ.Coam.value + PumpingCosts) * inflation_vector * discount_vector)
             NPV_grt = econ.GTR.value / (1 - econ.GTR.value) * (NPV_cap + NPV_oandm + NPV_fc + NPV_it - NPV_itc)
-            LCOH = (NPV_cap + NPV_oandm + NPV_fc + NPV_it + NPV_grt - NPV_itc) / np.sum(model.surfaceplant.HeatkWhProduced.value * inflation_vector * discount_vector) * 1E8
+            LCOH = (NPV_cap + NPV_oandm + NPV_fc + NPV_it + NPV_grt - NPV_itc) / np.sum(heat_for_levelized_cost * inflation_vector * discount_vector) * 1E8
             LCOH = LCOH * 2.931  # $/MMBTU
         # co-gen
         elif model.surfaceplant.enduse_option.value.is_cogeneration_end_use_option:
@@ -589,6 +597,12 @@ def CalculateLCOELCOHLCOC(econ, model: Model) -> tuple[float, float, float]:
             LCOH = (NPV_cap + NPV_oandm + NPV_fc + NPV_it + NPV_grt - NPV_itc) / np.sum(
                 model.surfaceplant.annual_heating_demand.value * inflation_vector * discount_vector) * 1E2
             LCOH = LCOH * 2.931  # $/MMBTU
+
+    if combined:
+        if model.surfaceplant.chiller_allocation.value > 0:
+            LCOC = LCOH / model.surfaceplant.absorption_chiller_cop.value
+        if model.surfaceplant.chiller_allocation.value == 100:
+            LCOH = 0.
 
     return LCOE, LCOH, LCOC
 
@@ -3410,7 +3424,7 @@ class Economics:
 
         # plant costs
         if (model.surfaceplant.enduse_option.value == EndUseOptions.HEAT
-            and model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]):  # direct-use
+            and model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING, PlantType.HEATING_AND_COOLING]):  # direct-use
             if self.ccplantfixed.Valid:
                 self.Cplant.value = self.ccplantfixed.value
             else:
@@ -3422,7 +3436,18 @@ class Economics:
                                      * 1000.)
 
         # absorption chiller
-        elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:  # absorption chiller
+        elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value in (PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING):  # absorption chiller
+            if not self.chillercapex.Provided and (not self.ccplantfixed.Valid or
+                    model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING):  # no value provided by user, use built-in correlation ($2500/ton)
+                cooling_default_cost_usd_per_ton = 2500  # $2,500/ton of cooling. TODO parameterize
+
+                self.chillercapex.value = (
+                    self._indirect_cost_factor
+                    * self._contingency_factor
+                    * np.max(model.surfaceplant.cooling_produced.value)
+                    * 1000 / 3.517 * cooling_default_cost_usd_per_ton / 1e6
+                )
+
             if self.ccplantfixed.Valid:
                 self.Cplant.value = self.ccplantfixed.value
             else:
@@ -3433,16 +3458,6 @@ class Economics:
                                      * direct_use_heat_default_cost_musd_per_kwth
                                      * np.max(model.surfaceplant.HeatExtracted.value)
                                      * 1000.)
-
-                if self.chillercapex.value == -1:  # no value provided by user, use built-in correlation ($2500/ton)
-                    cooling_default_cost_usd_per_ton = 2500  # $2,500/ton of cooling. TODO parameterize
-
-                    self.chillercapex.value = (
-                        self._indirect_cost_factor
-                        * self._contingency_factor
-                        * np.max(model.surfaceplant.cooling_produced.value)
-                        * 1000 / 3.517 * cooling_default_cost_usd_per_ton / 1e6
-                    )
 
                 # now add chiller cost to surface plant cost
                 self.Cplant.value += self.chillercapex.value
@@ -3793,7 +3808,7 @@ class Economics:
             self.averageannualngcost.value = np.average(self.annualngcost.value)
 
         # calculate average annual pumping costs in case no electricity is provided
-        if model.surfaceplant.plant_type.value in [PlantType.INDUSTRIAL, PlantType.ABSORPTION_CHILLER,
+        if model.surfaceplant.plant_type.value in [PlantType.INDUSTRIAL, PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING,
                                                    PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]:
             self.averageannualpumpingcosts.value = (np.average(
                 model.surfaceplant.PumpingkWh.quantity()) * model.surfaceplant.electricity_cost_to_buy.quantity()).to(
@@ -3843,8 +3858,9 @@ class Economics:
                                                                        365. * 24. * 3600. / 1E6 * 925. / 1E6)
 
             # additional O&M cost for absorption chiller if used
-            if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:  # absorption chiller:
-                if self.chilleropex.value == -1:
+            if model.surfaceplant.plant_type.value in (PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING):  # absorption chiller:
+                if self.chilleropex.value == -1 or (model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING
+                                                    and not self.chilleropex.Provided):
                     self.chilleropex.value = self.chillercapex.value * 2 / 100  # assumed annual O&M for chiller is 2% of investment cost
 
                 # correct plant O&M cost as otherwise chiller opex would be counted double (subtract chiller capex from plant cost when calculating Coandmplant)
@@ -4028,18 +4044,22 @@ class Economics:
                     model.surfaceplant.NetkWhProduced.value, self.ElecPrice.value)
                 self.TotalRevenue.value = self.ElecRevenue.value.copy()
                 #self.TotalCummRevenue.value = self.ElecCummRevenue.value
-            elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER]:
+            elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING]:
                 self.HeatRevenue.value, self.HeatCummRevenue.value = CalculateRevenue(
                     model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
                     model.surfaceplant.HeatkWhProduced.value, self.HeatPrice.value)
                 self.TotalRevenue.value = self.HeatRevenue.value.copy()
                 #self.TotalCummRevenue.value = self.HeatCummRevenue.value
-            elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value in [PlantType.ABSORPTION_CHILLER]:
+            elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value in [PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING]:
                 self.CoolingRevenue.value, self.CoolingCummRevenue.value = CalculateRevenue(
                     model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
                     model.surfaceplant.cooling_kWh_Produced.value, self.CoolingPrice.value)
                 self.TotalRevenue.value = self.CoolingRevenue.value.copy()
-                #self.TotalCummRevenue.value = self.CoolingCummRevenue.value
+                if model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                    self.HeatRevenue.value, self.HeatCummRevenue.value = CalculateRevenue(
+                        model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
+                        model.surfaceplant.HeatkWhProduced.value, self.HeatPrice.value)
+                    self.TotalRevenue.value = [h + c for h, c in zip(self.HeatRevenue.value, self.CoolingRevenue.value)]
             elif model.surfaceplant.enduse_option.value in [EndUseOptions.COGENERATION_TOPPING_EXTRA_HEAT,
                                                             EndUseOptions.COGENERATION_TOPPING_EXTRA_ELECTRICITY,
                                                             EndUseOptions.COGENERATION_BOTTOMING_EXTRA_ELECTRICITY,
@@ -4098,6 +4118,10 @@ class Economics:
             for i in range(model.surfaceplant.construction_years.value,
                            model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value, 1):
                 self.TotalRevenue.value[i] = self.TotalRevenue.value[i] - self.Coam.value
+                if model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                    year = i - model.surfaceplant.construction_years.value
+                    self.TotalRevenue.value[i] -= (model.surfaceplant.PumpingkWh.value[year]
+                                                   * model.surfaceplant.electricity_cost_to_buy.value / 1e6)
 
             # Now do a one-time calculation that calculates the cumulative cash flow after everything else has been accounted for
             for i in range(1, model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value, 1):

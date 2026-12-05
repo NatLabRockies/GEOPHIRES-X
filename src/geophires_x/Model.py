@@ -19,7 +19,7 @@ from geophires_x.SurfacePlantSubcriticalORC import SurfacePlantSubcriticalOrc
 from geophires_x.SurfacePlantSupercriticalORC import SurfacePlantSupercriticalOrc
 from geophires_x.SurfacePlantSingleFlash import SurfacePlantSingleFlash
 from geophires_x.SurfacePlantDoubleFlash import SurfacePlantDoubleFlash
-from geophires_x.SurfacePlantAbsorptionChiller import SurfacePlantAbsorptionChiller
+from geophires_x.SurfacePlantAbsorptionChiller import SurfacePlantAbsorptionChiller, SurfacePlantHeatingAndCooling
 from geophires_x.SurfacePlantDistrictHeating import SurfacePlantDistrictHeating
 from geophires_x.SurfacePlantHeatPump import SurfacePlantHeatPump
 from geophires_x.Economics import Economics
@@ -168,6 +168,8 @@ class Model(object):
             # Heat applications
             elif self.InputParameters['Power Plant Type'].sValue in ['5', 'Absorption Chiller']:
                 self.surfaceplant = SurfacePlantAbsorptionChiller(self)
+            elif self.InputParameters['Power Plant Type'].sValue in ['10', PlantType.HEATING_AND_COOLING.value]:
+                self.surfaceplant = SurfacePlantHeatingAndCooling(self)
             elif self.InputParameters['Power Plant Type'].sValue in ['6', 'Heat Pump']:
                 self.surfaceplant = SurfacePlantHeatPump(self)
             elif self.InputParameters['Power Plant Type'].sValue in ['7', 'District Heating']:
@@ -209,6 +211,9 @@ class Model(object):
         self.reserv.read_parameters(self)
         self.wellbores.read_parameters(self)
         self.surfaceplant.read_parameters(self)
+        if (self.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING
+                and self.surfaceplant.enduse_option.value != EndUseOptions.HEAT):
+            raise ValueError("Combined Heating and Cooling requires End-Use Option 2 (Direct-Use Heat).")
         self.economics.read_parameters(self)
         self.outputs.read_parameters(self, default_output_path=default_output_path)
 
@@ -243,6 +248,8 @@ class Model(object):
         else:   # direct use heat only style physical plant
             if self.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
                 self.surfaceplant = SurfacePlantAbsorptionChiller(self)
+            elif self.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                self.surfaceplant = SurfacePlantHeatingAndCooling(self)
             elif self.surfaceplant.plant_type.value == PlantType.HEAT_PUMP:
                 self.surfaceplant = SurfacePlantHeatPump(self)
             elif self.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING:

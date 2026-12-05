@@ -5,7 +5,7 @@ import numpy as np
 import numpy_financial as npf
 import geophires_x.Economics as Economics
 import geophires_x.Model as Model
-from geophires_x.OptionList import EndUseOptions, EconomicModel
+from geophires_x.OptionList import EndUseOptions, EconomicModel, PlantType
 from geophires_x.Parameter import listParameter, OutputParameter
 from geophires_x.Units import *
 
@@ -363,6 +363,11 @@ class EconomicsAddOns(Economics.Economics):
             self.ProjectCashFlow.value[i] = self.AddOnRevenue.value[i] + (((ProjectElectricalEnergy *
                                             model.economics.ElecPrice.value[i]) + (ProjectHeatEnergy *
                                             model.economics.HeatPrice.value[i])) / 1_000_000.0) - model.economics.Coam.value  # MUSD
+            if model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                self.ProjectCashFlow.value[i] += (
+                    model.surfaceplant.cooling_kWh_Produced.value[i] * model.economics.CoolingPrice.value[i]
+                    - model.surfaceplant.PumpingkWh.value[i] * model.surfaceplant.electricity_cost_to_buy.value
+                ) / 1e6
 
         # now insert the cost of construction into the front of the array that will be used to calculate
         # NPV = the convention is that the upfront CAPEX is negative

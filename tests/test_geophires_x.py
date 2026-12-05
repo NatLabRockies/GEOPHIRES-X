@@ -6,6 +6,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import h5py
 import numpy as np
 
 from geophires_x.GeoPHIRESUtils import sig_figs
@@ -24,6 +25,7 @@ from geophires_x_tests.test_options_list import WellDrillingCostCorrelationTestC
 # noinspection PyProtectedMember
 # ruff: noqa: I001  # Successful module initialization is dependent on this specific import order.
 from geophires_x.EconomicsSam import _cash_flow_profile_row
+from geophires_x.AGSWellBores import data as AGSTable
 
 from tests.base_test_case import BaseTestCase
 
@@ -281,6 +283,41 @@ class GeophiresXTestCase(BaseTestCase):
                 pass
 
         return None
+
+    def test_clgs_interpolation_with_missing_runs(self):
+        # The first grid point has no SVD column. Later columns must still map to the correct runs.
+        grid = np.arange(8, dtype=float).reshape(4, 2, 1, 1, 1, 1, 1)
+        grid.flat[0] = np.nan
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, 'clgs.h5')
+            with h5py.File(path, 'w') as db:
+                db['utube/fixed_params/Pinj'] = 1.0
+                db['utube/fixed_params/Tamb'] = 1.0
+                inputs = db.create_group('utube/H2O/input')
+                for name, size in zip(('mdot', 'L2', 'L1', 'grad', 'D', 'T_i', 'k_rock'), grid.shape):
+                    inputs[name] = np.arange(size)
+                inputs['time'] = [0.0, 1.0, 2.0]
+                outputs = db.create_group('utube/H2O/output')
+                outputs['We'] = outputs['Wt'] = grid
+                for name, scale in [('Tout', 1.0), ('Pout', 10.0)]:
+                    state = outputs.create_group(name)
+                    state['U'] = [[1.0], [2.0], [3.0]]
+                    state['sigma'] = [scale]
+                    state['Vt'] = grid[np.isfinite(grid)][None, :]
+
+            table = AGSTable(path, 'utube', 'H2O')
+
+        # At (m, l), each valid grid value is 2*m + l.
+        for mdot, length, expected in [(1.0, 0.0, 2.0), (1.5, 0.5, 3.5), (3.0, 1.0, 7.0)]:
+            with self.subTest(mdot=mdot, length=length):
+                temperature, pressure = table.interp_outlet_states((mdot, length, 0, 0, 0, 0, 0))
+                history = expected * np.array([1.0, 2.0, 3.0])
+                np.testing.assert_allclose(temperature, history)
+                np.testing.assert_allclose(pressure, 10.0 * history)
+
+        temperature, pressure = table.interp_outlet_states((0.5, 0.5, 0, 0, 0, 0, 0))
+        self.assertTrue(np.isnan(temperature).all())
+        self.assertTrue(np.isnan(pressure).all())
 
     def test_clgs_depth_greater_than_5km(self):
         """
