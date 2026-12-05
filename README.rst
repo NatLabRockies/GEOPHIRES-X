@@ -525,3 +525,19 @@ you may want to follow `the Development instructions <CONTRIBUTING.rst#developme
 .. TODO feedback section - why user feedback is important/valuable, how to file issues/contact authors
 
 .. TODO FAQ/trivia section - "HDR" naming (HDR.out, HDR.json) is for Hot Dry Rock
+
+Citation
+--------
+
+If you use GEOPHIRES-X in your work, please cite the software, including the version you used, and the papers that describe it.
+
+Software:
+
+    GEOPHIRES-X (version X.Y.Z) [Computer software]. https://github.com/NatLabRockies/GEOPHIRES-X
+
+The **Cite this repository** button on the GitHub repository page, generated from the ``CITATION.cff`` file, gives this citation in APA and BibTeX formats.
+
+Papers:
+
+- Beckers, K. F., & McCabe, K. (2019). GEOPHIRES v2.0: updated geothermal techno-economic simulation tool. *Geothermal Energy*, 7, 5. https://doi.org/10.1186/s40517-019-0119-6
+- Pauling, H., & Pezzino, J. (2025). Enhancing GEOPHIRES for Techno-Economic Modeling: Tool Updates and Cross-Platform Integration. *GRC Transactions*, 49.
