@@ -1,10 +1,8 @@
-import logging
 import multiprocessing
 import sys
 import time
 import unittest
-from logging.handlers import QueueHandler
-from queue import Empty
+from pathlib import Path
 
 from geophires_x_client import GeophiresXClient
 from geophires_x_client import GeophiresXResult
@@ -12,31 +10,16 @@ from geophires_x_client.geophires_input_parameters import EndUseOption
 from geophires_x_client.geophires_input_parameters import ImmutableGeophiresInputParameters
 
 
-def run_client_in_process(params_dict: dict, log_queue: multiprocessing.Queue, result_queue: multiprocessing.Queue):
-    """
-    This is the function that each worker process will execute.
-    It must be a top-level function to be pickleable by multiprocessing.
-    """
-
-    # Configure logging for this worker process to send messages to the shared queue.
-    root_logger = logging.getLogger()
-    root_logger.setLevel(logging.INFO)
-    root_logger.handlers = [QueueHandler(log_queue)]
-
-    try:
-        # The client will use the Manager that was injected by the test's main process.
-        client = GeophiresXClient(enable_caching=True)
-        params = ImmutableGeophiresInputParameters(params_dict)
-        result = client.get_geophires_result(params)
-        result_queue.put(result)
-    except Exception as e:
-        result_queue.put(e)
+def run_client_in_process(client, params_dict, result_queue):
+    params = ImmutableGeophiresInputParameters(params_dict)
+    result = client.get_geophires_result(params)
+    # Each input instance has a unique output path. Only a cache miss writes that path.
+    result_queue.put((result, params.get_output_file_path()))
 
 
 class MultiprocessingSafetyTestCase(unittest.TestCase):
-    def setUp(self):
-        """Set up a unique set of parameters for each test."""
-        self.params_dict = {
+    def test_client_runs_real_geophires_and_caches_across_processes(self):
+        params = {
             'Print Output to Console': 0,
             'End-Use Option': EndUseOption.DIRECT_USE_HEAT.value,
             'Reservoir Model': 1,
@@ -45,91 +28,42 @@ class MultiprocessingSafetyTestCase(unittest.TestCase):
             'Gradient 1': 50,
             'Maximum Temperature': 550,
         }
+        if GeophiresXClient._manager is None:
+            self.addCleanup(GeophiresXClient.shutdown)
+        client = GeophiresXClient(enable_caching=True)
+        ctx = multiprocessing.get_context('spawn' if sys.platform == 'win32' else 'fork')
+        result_queue = ctx.Queue()
+        workers = []
+        try:
+            for _ in range(4):
+                worker = ctx.Process(target=run_client_in_process, args=(client, params, result_queue))
+                worker.start()
+                workers.append(worker)
 
-    def test_client_runs_real_geophires_and_caches_across_processes(self):
-        """
-        Tests that GeophiresXClient can run the real geophires.main in multiple
-        processes and that the cache is shared between them. This test is
-        fully self-contained to prevent resource conflicts with the test runner.
-        """
+            results = [result_queue.get(timeout=120) for _ in workers]
+            for worker in workers:
+                worker.join(timeout=30)
+                self.assertEqual(worker.exitcode, 0)
+        finally:
+            for worker in workers:
+                if worker.is_alive():
+                    worker.terminate()
+                worker.join()
+                worker.close()
+            result_queue.close()
 
-        if sys.platform == 'win32':
-            self.skipTest("The 'fork' multiprocessing context is not available on Windows.")
+        output_paths = set()
+        simulations = 0
+        for result, requested_path in results:
+            self.assertIsInstance(result, GeophiresXResult)
+            self.assertIsInstance(result.direct_use_heat_breakeven_price_USD_per_MMBTU, float)
+            output_path = Path(result.output_file_path)
+            output_paths.add(output_path)
+            if output_path == requested_path:
+                simulations += 1
 
-        ctx = multiprocessing.get_context('fork')
-        # Use the Manager as a context manager. This is key to ensuring
-        # all resources it creates (queues, etc.) are properly shut down
-        # at the end of the block, preventing deadlocks.
-        with ctx.Manager() as manager:
-            # For this test to work, we MUST inject the test-specific manager
-            # into the client's class-level singleton attributes.
-            GeophiresXClient._manager = manager
-            GeophiresXClient._cache = manager.dict()
-            GeophiresXClient._lock = manager.RLock()
-
-            log_queue = manager.Queue()
-            result_queue = manager.Queue()
-
-            num_processes = 4
-            process_timeout_seconds = 15
-
-            processes = [
-                ctx.Process(target=run_client_in_process, args=(self.params_dict, log_queue, result_queue))
-                for _ in range(num_processes)
-            ]
-
-            for p in processes:
-                p.start()
-
-            # --- Result Collection ---
-            results = []
-            for i in range(num_processes):
-                try:
-                    result = result_queue.get(timeout=process_timeout_seconds)
-                    results.append(result)
-                except Empty:
-                    for p_cleanup in processes:
-                        if p_cleanup.is_alive():
-                            p_cleanup.terminate()
-                    self.fail(
-                        f'Test timed out waiting for result #{i + 1}. A worker process likely crashed or is stuck.'
-                    )
-
-            # --- Process Cleanup ---
-            for p in processes:
-                p.join(timeout=process_timeout_seconds)
-                if p.is_alive():
-                    p.terminate()
-                    self.fail(f'Process {p.pid} failed to terminate cleanly.')
-
-            # --- Assertions ---
-            for r in results:
-                self.assertNotIsInstance(r, Exception, f'A process failed with an exception: {r}')
-                self.assertIsNotNone(r)
-                self.assertIsInstance(r, GeophiresXResult)
-                self.assertIsInstance(r.direct_use_heat_breakeven_price_USD_per_MMBTU, float)
-
-            log_records = []
-            while not log_queue.empty():
-                log_records.append(log_queue.get().getMessage())
-
-            cache_indicator_log = 'GEOPHIRES-X output file:'
-            successful_runs = sum(1 for record in log_records if cache_indicator_log in record)
-
-            self.assertEqual(
-                successful_runs,
-                1,
-                f'FAIL: GEOPHIRES was run {successful_runs} times instead of once, indicating the cache failed.',
-            )
-
-            print(
-                f'\nTest passed: Detected {successful_runs} non-cached GEOPHIRES run(s) for {num_processes} requests.'
-            )
-
-        # CRITICAL: Reset the client's singleton state after the test to not interfere with other tests.
-        GeophiresXClient._manager = None
-        GeophiresXClient._cache = None
-        GeophiresXClient._lock = None
+        self.assertEqual(simulations, 1)
+        self.assertEqual(len(output_paths), 1)
 
 
 if __name__ == '__main__':
