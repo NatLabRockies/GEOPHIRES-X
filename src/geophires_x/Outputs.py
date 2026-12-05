@@ -192,7 +192,7 @@ class Outputs:
                 f.write(f'      {model.surfaceplant.enduse_option_output.display_name}: '
                         f'{model.surfaceplant.enduse_option_output.value}\n')
 
-                if model.surfaceplant.plant_type.value in [PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]:
+                if model.surfaceplant.plant_type.value in [PlantType.HEATING_AND_COOLING, PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]:
                     f.write('      Surface Application: ' + str(model.surfaceplant.plant_type.value.value) + NL)
 
                 if model.surfaceplant.enduse_option.value in [EndUseOptions.ELECTRICITY, EndUseOptions.COGENERATION_TOPPING_EXTRA_HEAT, EndUseOptions.COGENERATION_TOPPING_EXTRA_ELECTRICITY, EndUseOptions.COGENERATION_BOTTOMING_EXTRA_ELECTRICITY, EndUseOptions.COGENERATION_BOTTOMING_EXTRA_HEAT, EndUseOptions.COGENERATION_PARALLEL_EXTRA_HEAT, EndUseOptions.COGENERATION_PARALLEL_EXTRA_ELECTRICITY]: # there is an electricity component
@@ -207,11 +207,16 @@ class Outputs:
                     f.write(f'      Average Annual Geothermal Heat Production:        {sum(model.surfaceplant.dh_geothermal_heating.value * 24) / model.surfaceplant.plant_lifetime.value / 1e3:10.2f} ' + model.surfaceplant.annual_heating_demand.CurrentUnits.value + NL)
                     f.write(f'      Average Annual Peaking Fuel Heat Production:      {sum(model.surfaceplant.dh_natural_gas_heating.value * 24) / model.surfaceplant.plant_lifetime.value / 1e3:10.2f} ' + model.surfaceplant.annual_heating_demand.CurrentUnits.value + NL)
 
-                if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
+                if model.surfaceplant.plant_type.value in (PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING):
                     f.write(f'      Average Cooling Production:                       {np.average(model.surfaceplant.cooling_produced.value):10.2f} ' + model.surfaceplant.cooling_produced.CurrentUnits.value + NL)
 
                 if model.surfaceplant.enduse_option.value in [EndUseOptions.ELECTRICITY]:
                     f.write(f'      {model.economics.LCOE.display_name}:                      {model.economics.LCOE.value:10.2f} {model.economics.LCOE.CurrentUnits.value}\n')
+                elif model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                    for cost, production in [(econ.LCOH, model.surfaceplant.HeatProduced),
+                                             (econ.LCOC, model.surfaceplant.cooling_produced)]:
+                        if np.any(production.value):
+                            f.write(f'      {cost.display_name}: {cost.value:10.2f} {cost.CurrentUnits.value}\n')
                 elif model.surfaceplant.enduse_option.value in [EndUseOptions.HEAT] and \
                         model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER]:
                     f.write(f'      {model.economics.LCOH.display_name}:            {model.economics.LCOH.value:10.2f} {model.economics.LCOH.CurrentUnits.value}\n')
@@ -510,7 +515,7 @@ class Outputs:
                         f.write(f'            {econ.CAPEX_cost_electrical_plant.display_name}:             {econ.CAPEX_cost_electrical_plant.value:10.2f} {econ.CAPEX_cost_electrical_plant.CurrentUnits.value}\n')
                         f.write(f'            {econ.CAPEX_cost_heat_plant.display_name}:                   {econ.CAPEX_cost_heat_plant.value:10.2f} {econ.CAPEX_cost_heat_plant.CurrentUnits.value}\n')
 
-                    if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
+                    if model.surfaceplant.plant_type.value in (PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING):
                         f.write(f'            of which Absorption Chiller Cost:           {econ.chillercapex.value:10.2f} {econ.chillercapex.CurrentUnits.value}\n')
                     if model.surfaceplant.plant_type.value == PlantType.HEAT_PUMP:
                         f.write(f'            of which Heat Pump Cost:                    {econ.heatpumpcapex.value:10.2f} {econ.heatpumpcapex.CurrentUnits.value}\n')
@@ -610,9 +615,9 @@ class Outputs:
                     f.write(f'         {model.economics.Coamplant.display_name}:                 {model.economics.Coamplant.value:10.2f} {model.economics.Coamplant.CurrentUnits.value}\n')
                     f.write(f'         {model.economics.Coamwater.display_name}:                                   {model.economics.Coamwater.value:10.2f} {model.economics.Coamwater.CurrentUnits.value}\n')
 
-                    if model.surfaceplant.plant_type.value in [PlantType.INDUSTRIAL, PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]:
+                    if model.surfaceplant.plant_type.value in [PlantType.INDUSTRIAL, PlantType.HEATING_AND_COOLING, PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]:
                         f.write(f'         {econ.averageannualpumpingcosts.display_name}:                {econ.averageannualpumpingcosts.value:10.2f} {econ.averageannualpumpingcosts.CurrentUnits.value}\n')
-                    if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
+                    if model.surfaceplant.plant_type.value in (PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING):
                         f.write(f'         Absorption Chiller O&M Cost:                   {model.economics.chilleropex.value:10.2f} {model.economics.chilleropex.CurrentUnits.value}\n')
                     if model.surfaceplant.plant_type.value == PlantType.HEAT_PUMP:
                         f.write(f'         Average Heat Pump Electricity Cost:            {model.economics.averageannualheatpumpelectricitycost.value:10.2f} {model.economics.averageannualheatpumpelectricitycost.CurrentUnits.value}\n')
@@ -662,7 +667,7 @@ class Outputs:
                         ipp_nip = model.wellbores.PumpingPower.value[0] / model.surfaceplant.NetElectricityProduced.value[0]
                         f.write(f'      Initial pumping power/net installed power:        {(ipp_nip*100):10.2f} %\n')
 
-                if model.surfaceplant.enduse_option.value.has_direct_use_heat_component or model.surfaceplant.plant_type.value in [PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP]:
+                if model.surfaceplant.enduse_option.value.has_direct_use_heat_component or model.surfaceplant.plant_type.value in [PlantType.HEATING_AND_COOLING, PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP]:
                     f.write(f'      {model.surfaceplant.HeatProducedMax.display_name}:                      {model.surfaceplant.HeatProducedMax.value:10.2f} {model.surfaceplant.HeatProduced.CurrentUnits.value}\n')
                     # FIXME should be CurrentUnits instead of PreferredUnits
                     f.write(f'      Average Net Heat Production:                      {np.average(model.surfaceplant.HeatProduced.value):10.2f} ' + model.surfaceplant.HeatProduced.PreferredUnits.value + NL)
@@ -681,7 +686,7 @@ class Outputs:
                     # TODO define dedicated output parameter
                     f.write(f'      Average Annual Heat Pump Electricity Use:         {np.average(model.surfaceplant.heat_pump_electricity_kwh_used.value / 1E6):10.2f} ' + 'GWh/year' + NL)
 
-                if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
+                if model.surfaceplant.plant_type.value in (PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING):
                     f.write(f'      Maximum Cooling Production:                       {np.max(model.surfaceplant.cooling_produced.value):10.2f} ' + model.surfaceplant.cooling_produced.PreferredUnits.value + NL)
                     f.write(f'      Average Cooling Production:                       {np.average(model.surfaceplant.cooling_produced.value):10.2f} ' + model.surfaceplant.cooling_produced.PreferredUnits.value + NL)
                     f.write(f'      Minimum Cooling Production:                       {np.min(model.surfaceplant.cooling_produced.value):10.2f} ' + model.surfaceplant.cooling_produced.PreferredUnits.value + NL)
@@ -722,6 +727,8 @@ class Outputs:
                                                                                                         model.wellbores.PumpingPower.value[i*model.economics.timestepsperyear.value],
                                                                                                                             model.surfaceplant.NetElectricityProduced.value[i*model.economics.timestepsperyear.value],
                                                                                                                                                         model.surfaceplant.FirstLawEfficiency.value[i*model.economics.timestepsperyear.value]*100)+NL)
+                elif model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                    self._write_heat_allocation_profile(model, f, annual=False)
                 elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value not in [PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING, PlantType.ABSORPTION_CHILLER]: # only direct-use
                     f.write('  YEAR       THERMAL               GEOFLUID               PUMP               NET\n')
                     f.write('             DRAWDOWN             TEMPERATURE             POWER              HEAT\n')
@@ -794,7 +801,9 @@ class Outputs:
                                                                             model.surfaceplant.HeatkWhExtracted.value[i]/1E6,
                                                                                                     model.surfaceplant.RemainingReservoirHeatContent.value[i],
                                                                                                                             (model.reserv.InitialReservoirHeatContent.value-model.surfaceplant.RemainingReservoirHeatContent.value[i])*100/model.reserv.InitialReservoirHeatContent.value)+NL)
-                elif model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:  # absorption chiller
+                elif model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                    self._write_heat_allocation_profile(model, f, annual=True)
+                elif model.surfaceplant.plant_type.value in (PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING):  # absorption chiller
                     f.write('  YEAR              COOLING                 HEAT                RESERVOIR            PERCENTAGE OF\n')
                     f.write('                    PROVIDED              EXTRACTED            HEAT CONTENT        TOTAL HEAT MINED\n')
                     f.write('                   (GWh/year)             (GWh/year)            (10^15 J)                 (%)\n')
@@ -926,6 +935,29 @@ class Outputs:
         model.logger.info(f'Complete {__class__!s}: {sys._getframe().f_code.co_name}')
 
     # noinspection PyMethodMayBeStatic
+    @staticmethod
+    def _write_heat_allocation_profile(model, f, annual):
+        plant = model.surfaceplant
+        if annual:
+            unit = "GWh/year"
+            extracted = plant.HeatkWhExtracted.quantity().to("GWh/year").magnitude
+            driving = extracted * plant.chiller_allocation.quantity().to("percent").magnitude / 100.
+            series = [extracted, extracted - driving, driving, plant.HeatkWhProduced.quantity().to("GWh").magnitude,
+                      plant.cooling_kWh_Produced.quantity().to("GWh/year").magnitude]
+        else:
+            unit = "MW"
+            series = [p.quantity().to(unit).magnitude[::model.economics.timestepsperyear.value]
+                      for p in (plant.HeatExtracted, plant.direct_heat_input, plant.chiller_heat_input,
+                                plant.HeatProduced, plant.cooling_produced)]
+
+        headers = [("GEOTHERMAL", "EXTRACTED"), ("DIRECT HEAT", "ALLOCATED"), ("CHILLER", "DRIVING HEAT"),
+                   ("USEFUL", "HEATING"), ("USEFUL", "COOLING")]
+        f.write("  YEAR" + "".join(f"{title:>16}" for title, _ in headers) + "\n")
+        f.write("      " + "".join(f"{subtitle:>16}" for _, subtitle in headers) + "\n")
+        f.write("      " + f"({unit})".rjust(16) * len(headers) + "\n")
+        for year in range(plant.plant_lifetime.value):
+            f.write(f"  {year + int(annual):4d}" + "".join(f"{values[year]:16.4f}" for values in series) + "\n")
+
     def write_revenue_and_cashflow_profile_output(self, model, f):
         econ: Economics = model.economics
 
@@ -997,6 +1029,10 @@ class Outputs:
                 opex = 0.0  # zero out the OPEX during construction years
             else:
                 opex = o(econ.Coam).value
+                if model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                    year = ii - model.surfaceplant.construction_years.value
+                    opex += (model.surfaceplant.PumpingkWh.quantity()[year]
+                             * model.surfaceplant.electricity_cost_to_buy.quantity()).to(o(econ.Coam).CurrentUnits.value).magnitude
             f.write(
                 f'{ii:3.0f}     {o(econ.ElecPrice).value[ii]:5.2f}          {o(econ.ElecRevenue).value[ii]:5.2f}  {o(econ.ElecCummRevenue).value[ii]:5.2f}     |   {o(econ.HeatPrice).value[ii]:5.2f}    {o(econ.HeatRevenue).value[ii]:5.2f}        {o(econ.HeatCummRevenue).value[ii]:5.2f}    |   {o(econ.CoolingPrice).value[ii]:5.2f}    {o(econ.CoolingRevenue).value[ii]:5.2f}        {o(econ.CoolingCummRevenue).value[ii]:5.2f}     |   {o(econ_CarbonPrice).value[ii]:5.2f}    {o(econ_CarbonRevenue).value[ii]:5.2f}        {o(econ_CarbonCummCashFlow).value[ii]:5.2f}     | {opex:5.2f}     {o(econ.TotalRevenue).value[ii]:5.2f}     {o(econ.TotalCummRevenue).value[ii]:5.2f}\n')
         f.write(NL)

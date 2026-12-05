@@ -24,6 +24,7 @@ from geophires_x.CylindricalReservoir import CylindricalReservoir
 from geophires_x.EconomicsAddOns import EconomicsAddOns
 from geophires_x.GeoPHIRESUtils import json_dumpse
 from geophires_x.Parameter import Parameter
+from geophires_x.SurfacePlantAbsorptionChiller import SurfacePlantHeatingAndCooling
 from geophires_x.SurfacePlantAGS import SurfacePlantAGS
 from geophires_x.SurfacePlantSUTRA import SurfacePlantSUTRA
 from geophires_x.SUTRAEconomics import SUTRAEconomics
@@ -78,6 +79,7 @@ class GeophiresXSchemaGenerator:
             (SBTWellbores(dummy_model), 'Well Bores'),
             (SUTRAWellBores(dummy_model), 'Well Bores'),
             (dummy_model.surfaceplant, 'Surface Plant'),
+            (SurfacePlantHeatingAndCooling(dummy_model), 'Surface Plant'),
             (SurfacePlantAGS(dummy_model), 'Surface Plant'),
             (SurfacePlantSUTRA(dummy_model), 'Surface Plant'),
             (dummy_model.economics, 'Economics'),
