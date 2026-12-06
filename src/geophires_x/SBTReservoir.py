@@ -2016,9 +2016,12 @@ class SBTReservoir(CylindricalReservoir):
                 BBCPOP = np.zeros(N)
 
             # Populate L and R for fluid heat balance for first element (which has the injection temperature specified)
+            # Solve temperatures relative to the surface datum. A uniform, zero-pulse
+            # equilibrium then has an exactly zero RHS, including for explicit steps.
+            previous_offset = Twprevious - self.Tsurf.value
             L[0, 0] = 1 / Deltat + uvector[0] / Deltaz[0] * (self.percent_implicit.value) * 2
             L[0, 2] = -4 / np.pi / Dvector[0]**2 / model.surfaceplant.rho_fluid.value / model.surfaceplant.cp_fluid.value
-            R[0, 0] = 1 / Deltat * Twprevious[0] + uvector[0] / Deltaz[0] * Tinstore[i] * 2 - uvector[0] / Deltaz[0] * Twprevious[0] * (1 - self.percent_implicit.value) * 2
+            R[0, 0] = 1 / Deltat * previous_offset[0] + uvector[0] / Deltaz[0] * (Tinstore[i] - self.Tsurf.value) * 2 - uvector[0] / Deltaz[0] * previous_offset[0] * (1 - self.percent_implicit.value) * 2
 
             # Populate L and R for rock temperature equation for first element
             L[1, 0] = 1
@@ -2028,7 +2031,7 @@ class SBTReservoir(CylindricalReservoir):
             # Populate L and R for SBT algorithm for first element
             L[2, np.arange(2,3*N,3)] = NPCP[0,0:N]
             L[2,1] = 1
-            R[2, 0] = -BBCPOP[0].item() - BB[0].item() + BBinitial[0].item()
+            R[2, 0] = -BBCPOP[0].item() - BB[0].item() + (BBinitial[0] - self.Tsurf.value)
 
             for iiii in range(2, N+1):
                 # Heat balance equation
@@ -2038,8 +2041,8 @@ class SBTReservoir(CylindricalReservoir):
                 rate = uvector[element] / Deltaz[element]
                 L[element * 3, 0::3] = -rate * self.percent_implicit.value * upstream[element]
                 L[element * 3, element * 3] += 1 / Deltat + rate * self.percent_implicit.value
-                R[element * 3, 0] = (Twprevious[element] / Deltat + rate * (1 - self.percent_implicit.value)
-                                     * (upstream[element] @ Twprevious - Twprevious[element]))
+                R[element * 3, 0] = (previous_offset[element] / Deltat + rate * (1 - self.percent_implicit.value)
+                                     * (upstream[element] @ previous_offset - previous_offset[element]))
 
                 # Rock temperature equation
                 L[1 + (iiii - 1) * 3,  (iiii - 1) * 3] = 1
@@ -2050,7 +2053,7 @@ class SBTReservoir(CylindricalReservoir):
                 # SBT equation
                 L[2 + (iiii - 1) * 3, np.arange(2,3*N,3)] = NPCP[iiii-1, :N]
                 L[2 + (iiii - 1) * 3, 1 + (iiii - 1) * 3] = 1
-                R[2 + (iiii - 1) * 3, 0] = -BBCPOP[iiii - 1].item() - BB[iiii - 1].item() + BBinitial[iiii - 1].item()
+                R[2 + (iiii - 1) * 3, 0] = -BBCPOP[iiii - 1].item() - BB[iiii - 1].item() + (BBinitial[iiii - 1] - self.Tsurf.value)
 
             # Solving the linear system of equations
             Sol = np.linalg.solve(L, R)
@@ -2059,7 +2062,7 @@ class SBTReservoir(CylindricalReservoir):
             Q[:, i] = Sol.ravel()[2::3]
 
             # Update hydraulics with the solved element fluid temperatures.
-            Twprevious = Sol.ravel()[0::3]
+            Twprevious = Sol.ravel()[0::3] + self.Tsurf.value
             balance = hydraulics(Twprevious, mstore[i])
             record_balance(i, balance)
 
