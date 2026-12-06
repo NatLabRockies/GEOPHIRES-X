@@ -38,6 +38,7 @@ def capture(path):
         'fluid_offsets': states[:, 0::3],
         'wall_offsets': states[:, 1::3],
         'pulses': states[:, 2::3],
+        'seconds': model.reserv.NonLinearTime_temperature.value[:, 0],
         'outlet': model.reserv.NonLinearTime_temperature.value[:, 1],
         'pressure': model.wellbores.DPOverall.value,
         'pump': model.wellbores.PumpingPower.value,
@@ -48,14 +49,46 @@ def capture(path):
     }
 
 
+def check_rice_energy(data):
+    """Independent module control-volume budget on the specified Rice geometry (theta=1)."""
+    from geophires_x.SBTReservoir import generate_wireframe_model_EAVOR
+
+    xi, yi, zi, xp, yp, zp, xl, yl, zl = generate_wireframe_model_EAVOR(
+        5500, 12, 100, 250, 3500, 2500, np.deg2rad(55), 200
+    )
+    paths = [np.column_stack((xi, yi, zi)), np.column_stack((xp, yp, zp))]
+    paths.extend(np.column_stack((xl[:, j], yl[:, j], zl[:, j])) for j in range(12))
+    lengths = np.concatenate([np.linalg.norm(np.diff(p, axis=0), axis=1) for p in paths])
+    depths = -np.concatenate([(p[:-1, 2] + p[1:, 2]) / 2 for p in paths])
+    outlet_element = len(xi) + len(xp) - 3
+    diameter = np.full(len(lengths), 0.156)
+    diameter[: outlet_element + 1] = 0.3048
+    # Inlet equation uses the half-cell between the inlet and the first centre.
+    lengths[0] /= 2
+    capacity = 970 * 4200 * np.pi * diameter**2 / 4 * lengths
+    temperature = data['fluid_offsets'] + 22
+    change = np.diff(np.vstack((22 + 0.03 * depths, temperature)), axis=0)
+    storage = (change @ capacity) / np.diff(data['seconds'])
+    rock_watts = data['pulses'] @ lengths
+    delivered = 60 * 4200 * (temperature[:, outlet_element] - 70)
+    residual = np.max(np.abs(rock_watts - storage - delivered))
+    print(f'Maximum module energy imbalance: {residual:.5g} W')
+    np.testing.assert_allclose(rock_watts, storage + delivered, atol=1e-4, rtol=1e-8)
+    assert data['outlet'].min() >= 22 - 1e-6
+    assert data['outlet'].max() <= 22 + 0.03 * 5500 + 1e-6
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('deck', type=Path)
     parser.add_argument('destination', type=Path)
     parser.add_argument('--compare', type=Path)
+    parser.add_argument('--rice-energy', action='store_true')
     args = parser.parse_args()
     data = capture(args.deck.resolve())
     np.savez(args.destination, **data)
+    if args.rice_energy:
+        check_rice_energy(data)
     if args.compare:
         with np.load(args.compare) as reference:
             for key, value in data.items():

@@ -66,6 +66,7 @@ class SBTWellbores(WellBores):
 
         self.vertical_section_length = self.ParameterDict[self.vertical_section_length.Name] = floatParameter(
             'Vertical Section Length',
+            AllowFormulaInput=True,
             DefaultValue=2000.0,
             Min=0.01,
             Max=10000.0,
@@ -77,6 +78,7 @@ class SBTWellbores(WellBores):
         )
         self.vertical_wellbore_spacing = self.ParameterDict[self.vertical_wellbore_spacing.Name] = floatParameter(
             'Vertical Wellbore Spacing',
+            AllowFormulaInput=True,
             DefaultValue=100.0,
             Min=0.01,
             Max=10000.0,
@@ -88,6 +90,7 @@ class SBTWellbores(WellBores):
         )
         self.lateral_spacing = self.ParameterDict[self.lateral_spacing.Name] = floatParameter(
             'Lateral Spacing',
+            AllowFormulaInput=True,
             DefaultValue=100.0,
             Min=0.01,
             Max=10000.0,
@@ -110,6 +113,7 @@ class SBTWellbores(WellBores):
         )
         self.element_length = self.ParameterDict[self.element_length.Name] = floatParameter(
             'Discretization Length',
+            AllowFormulaInput=True,
             DefaultValue=250.0,
             Min=0.01,
             Max=10000.0,
@@ -121,6 +125,7 @@ class SBTWellbores(WellBores):
         )
         self.junction_depth = self.ParameterDict[self.junction_depth.Name] = floatParameter(
             'Junction Depth',
+            AllowFormulaInput=True,
             DefaultValue=4000.0,
             Min=1000,
             Max=15000.0,
@@ -132,6 +137,7 @@ class SBTWellbores(WellBores):
         )
         self.lateral_endpoint_depth = self.ParameterDict[self.lateral_endpoint_depth.Name] = floatParameter(
             'Lateral Endpoint Depth',
+            AllowFormulaInput=True,
             DefaultValue=7000.0,
             Min=1000,
             Max=15000.0,

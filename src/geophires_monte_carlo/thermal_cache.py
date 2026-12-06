@@ -1,0 +1,99 @@
+"""A batch-private, bounded cache for the state produced by SBTReservoir.Calculate."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+
+from geophires_x.OptionList import Configuration
+from geophires_x.OptionList import PlantType
+
+# All other resolved economics inputs participate in the key. Only fixed-operation
+# plants can exclude sale prices. A formula linking price to flow changes the key.
+SALE_PRICES = {
+    f'{when} {product} Sale Price' for when in ('Starting', 'Ending') for product in ('Electricity', 'Heat', 'Cooling')
+}
+FIELDS = (
+    'depth',
+    'averagegradient',
+    'Trock',
+    'timevector',
+    'Tresoutput',
+    'InitialReservoirHeatContent',
+    'NonLinearTime_temperature',
+)
+
+
+def thermal_key(model, profiles):
+    from geophires_x.SBTReservoir import SBTReservoir
+
+    if type(model.reserv) is not SBTReservoir or model.wellbores.Configuration.value not in (
+        Configuration.EAVORLOOP,
+        Configuration.ULOOP,
+    ):
+        return None
+    if model.surfaceplant.plant_type.value not in (
+        PlantType.INDUSTRIAL,
+        PlantType.SUB_CRITICAL_ORC,
+        PlantType.SUPER_CRITICAL_ORC,
+    ):
+        return None
+    components = (model.reserv, model.wellbores, model.surfaceplant, model.economics)
+    known = set().union(*(part.ParameterDict for part in components), model.outputs.ParameterDict)
+    for name in model.InputParameters:
+        if name not in known or any(word in name.lower() for word in ('weather', 'dispatch', 'operating mode')):
+            return None
+        if 'file' in name.lower() and name not in profiles:
+            return None
+
+    def encode(value):
+        if isinstance(value, np.ndarray):
+            return value.tolist()
+        if isinstance(value, np.generic):
+            return value.item()
+        raise TypeError(type(value).__name__)
+
+    entries = []
+    for part in components:
+        for name, param in part.ParameterDict.items():
+            if part is model.economics and name in SALE_PRICES:
+                continue
+            value = profiles.get(name, param.value)
+            entries.append((type(part).__name__, name, value, str(param.CurrentUnits), param.Provided))
+    try:
+        payload = json.dumps(entries, default=encode, sort_keys=True).encode()
+    except TypeError:
+        return None
+    return hashlib.sha256(payload).hexdigest()
+
+
+def calculate_cached(model, key, directory, locks, solve):
+    """One slot lock covers lookup, solve and atomic publish."""
+    if key is None or not locks:
+        solve()
+        return
+    slot = int(key[:16], 16) % len(locks)
+    path = Path(directory) / f'{slot}.npz'
+    reservoir = model.reserv
+    with locks[slot]:
+        if path.exists():
+            with np.load(path, allow_pickle=False) as saved:
+                if str(saved['key']) == key:
+                    for field in FIELDS:
+                        value = saved[field]
+                        getattr(reservoir, field).value = value.item() if value.ndim == 0 else value
+                    reservoir.loop_hydraulics = saved['times'], saved['hydraulics']
+                    reservoir.operating_profiles = tuple(saved[k] if saved[k].size else None for k in ('flow', 'inlet'))
+                    return
+        solve()
+        state = {field: np.asarray(getattr(reservoir, field).value) for field in FIELDS}
+        times, hydraulics = reservoir.loop_hydraulics
+        flow, inlet = reservoir.operating_profiles
+        state.update(
+            times=times, hydraulics=hydraulics, flow=[] if flow is None else flow, inlet=[] if inlet is None else inlet
+        )
+        if sum(np.asarray(value).nbytes for value in state.values()) <= 8 * 1024**2:
+            temporary = path.with_suffix('.new.npz')
+            np.savez(temporary, key=key, **state)
+            temporary.replace(path)

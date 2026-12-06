@@ -159,6 +159,9 @@ class Parameter(HasQuantity):
     """
 
     Name: str = ""
+    AllowFormulaInput = False
+    FormulaExpression = None
+    EvaluatedFromFormula = False
     Required: bool = False
     Provided: bool = False
     Valid: bool = True
@@ -258,6 +261,8 @@ class floatParameter(Parameter):
     Max: float = 1.8e30
     json_parameter_type: str = _JSON_PARAMETER_TYPE_NUMBER
 
+    AllowFormulaInput: bool = False
+
 
 @dataclass
 class strParameter(Parameter):
@@ -327,6 +332,15 @@ def ReadParameter(ParameterReadIn: ParameterEntry, ParamToModify, model) -> None
     :return: None
     """
     model.logger.info(f'Init {str(__name__)}: {sys._getframe().f_code.co_name} for {ParamToModify.Name}')
+
+    if str(ParameterReadIn.sValue).strip().startswith('='):
+        expression = ParameterReadIn.sValue.strip()[1:].strip()
+        if not ParamToModify.AllowFormulaInput or not expression:
+            raise ValueError(f'Invalid formula for {ParamToModify.Name}: {ParameterReadIn.sValue}')
+        ParamToModify.FormulaExpression = expression
+        ParamToModify.Provided = True
+        ParamToModify.Valid = False
+        return
 
     # these Parameter Types don't have units so don't do anything fancy, and ignore it if the user has supplied units
     if isinstance(ParamToModify, boolParameter) or isinstance(ParamToModify, strParameter):

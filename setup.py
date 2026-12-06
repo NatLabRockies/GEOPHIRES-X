@@ -78,6 +78,7 @@ setup(
         # Used by Adv*/AGS extensions; may break tox pypy jobs if those are re-enabled
         'h5py',
         'scipy',
+        'threadpoolctl>=3',
         'iapws',
         # coolprop 7.0.0 fails on macOS + Python > 3.8, see
         # https://github.com/softwareengineerprogrammer/GEOPHIRES/actions/runs/16888333182/job/47841807973

@@ -815,6 +815,7 @@ class WellBores:
         )
         self.prodwellflowrate = self.ParameterDict[self.prodwellflowrate.Name] = floatParameter(
             "Production Flow Rate per Well",
+            AllowFormulaInput=True,
             DefaultValue=50.0,
             Min=1.,
             Max=500.,
