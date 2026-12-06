@@ -1,5 +1,6 @@
 graft docs
 graft src
+graft benchmarks
 graft ci
 graft tests
 
