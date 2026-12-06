@@ -17,6 +17,7 @@ import geophires_x.Model as Model
 from geophires_x.Economics import Economics
 from geophires_x.EconomicsSam import get_sam_cash_flow_profile_tabulated_output
 from geophires_x.OutputsRich import print_outputs_rich
+from geophires_x.OutputsUtils import heat_allocation_profile
 from geophires_x.Parameter import ConvertUnitsBack, ConvertOutputUnits, LookupUnits, strParameter, boolParameter, \
     OutputParameter, ReadParameter, ParameterEntry
 from geophires_x.OptionList import EndUseOptions, EconomicModel, ReservoirModel, FractureShape, ReservoirVolume, \
@@ -937,26 +938,12 @@ class Outputs:
     # noinspection PyMethodMayBeStatic
     @staticmethod
     def _write_heat_allocation_profile(model, f, annual):
-        plant = model.surfaceplant
-        if annual:
-            unit = "GWh/year"
-            extracted = plant.HeatkWhExtracted.quantity().to("GWh/year").magnitude
-            driving = extracted * plant.chiller_allocation.quantity().to("percent").magnitude / 100.
-            series = [extracted, extracted - driving, driving, plant.HeatkWhProduced.quantity().to("GWh").magnitude,
-                      plant.cooling_kWh_Produced.quantity().to("GWh/year").magnitude]
-        else:
-            unit = "MW"
-            series = [p.quantity().to(unit).magnitude[::model.economics.timestepsperyear.value]
-                      for p in (plant.HeatExtracted, plant.direct_heat_input, plant.chiller_heat_input,
-                                plant.HeatProduced, plant.cooling_produced)]
-
-        headers = [("GEOTHERMAL", "EXTRACTED"), ("DIRECT HEAT", "ALLOCATED"), ("CHILLER", "DRIVING HEAT"),
-                   ("USEFUL", "HEATING"), ("USEFUL", "COOLING")]
-        f.write("  YEAR" + "".join(f"{title:>16}" for title, _ in headers) + "\n")
-        f.write("      " + "".join(f"{subtitle:>16}" for _, subtitle in headers) + "\n")
-        f.write("      " + f"({unit})".rjust(16) * len(headers) + "\n")
-        for year in range(plant.plant_lifetime.value):
-            f.write(f"  {year + int(annual):4d}" + "".join(f"{values[year]:16.4f}" for values in series) + "\n")
+        unit, columns = heat_allocation_profile(model, annual)
+        f.write("  YEAR" + "".join(f"{title:>16}" for title, _ in columns) + "\n")
+        f.write("      " + "".join(f"{subtitle:>16}" for _, subtitle in columns) + "\n")
+        f.write("      " + f"({unit})".rjust(16) * len(columns) + "\n")
+        for year in range(model.surfaceplant.plant_lifetime.value):
+            f.write(f"  {year + int(annual):4d}" + "".join(f"{values[year]:16.4f}" for values in columns.values()) + "\n")
 
     def write_revenue_and_cashflow_profile_output(self, model, f):
         econ: Economics = model.economics

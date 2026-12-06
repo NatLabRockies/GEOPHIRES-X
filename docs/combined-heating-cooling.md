@@ -6,6 +6,8 @@ At each modeled time point, the chiller receives the specified share of extracte
 
 Set Starting and Ending Heat Sale Price and Starting and Ending Cooling Sale Price in dollars per kWh. Use the same starting and ending price for a fixed tariff or avoided purchase cost. Each operating year earns the two tariffs on useful deliveries. The cash flow charges common exploration, wells, gathering, and pumping once. The existing thermal equipment correlation applies to the peak heat handled by both branches, including heat supplied to the chiller. Incremental chiller capital and maintenance costs follow the installed cooling capacity unless entered explicitly. For the reported product levelized costs, project costs are allocated in proportion to each branch's share of geothermal heat. SAM Single Owner financing does not currently model this combined plant.
 
+The single-lateral tabulated AGS surface plant supports heat or electricity as its product. Select a reservoir and surface plant that support the combined split when modeling a heating and cooling project. S-DAC-GT requires on-site electricity generation for its capture process, so thermal-only inputs with capture enabled raise an input error.
+
 In the campus example, 60% of the heat drives a chiller with a COP of 0.70. Year one supplies 32.3328 GWh of heating and 33.9494 GWh of cooling. At $40/MWh and $60/MWh the combined gross value is approximately $3.33 million. The revenue and cash flow profile lists the two revenue streams and project expenses.
 
 Run the example from the repository root with GEOPHIRES-X installed. Supply absolute paths to the simulator module. In PowerShell:

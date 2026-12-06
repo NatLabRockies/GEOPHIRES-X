@@ -224,14 +224,20 @@ class Model(object):
             self.addoutputs.read_parameters(self, default_output_path=default_output_path)
         # if we find out we have an S-DAC-GT calculation, read for the parameters
         if self.economics.DoSDACGTCalculations.value:
+            if self.surfaceplant.enduse_option.value == EndUseOptions.HEAT:
+                raise ValueError("S-DAC-GT requires on-site electricity generation to power capture. "
+                                 "Disable S-DAC-GT for a thermal-only plant.")
             self.sdacgteconomics.read_parameters(self)
             self.sdacgtoutputs.read_parameters(self, default_output_path=default_output_path)
 
         # Once we are done reading and processing parameters,
         # we reset the objects to more specific objects based on user choices
-        # Handle the special case where the user defines it as AGS, but sets the temperature too high or the laterals > 1
-        # in that case, we revert to the classical version of the surfaceplant
-        if self.wellbores.IsAGS.value and self.wellbores.Tini < 375.0 and self.wellbores.numnonverticalsections.value == 1:
+        # Only the tabulated AGS wells use the CLGS surface plant. SBT uses the requested end use.
+        if (isinstance(self.wellbores, AGSWellBores) and self.wellbores.IsAGS.value
+                and self.wellbores.Tini < 375.0 and self.wellbores.numnonverticalsections.value == 1):
+            if self.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING:
+                raise ValueError("The tabulated AGS surface plant does not support Combined Heating and Cooling "
+                                 "(Power Plant Type 10).")
             self.surfaceplant = SurfacePlantAGS(self)
         elif self.surfaceplant.enduse_option.value not in [EndUseOptions.HEAT]:
             # if we are any doing power generation (only power, or CHP),
