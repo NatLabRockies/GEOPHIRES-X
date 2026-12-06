@@ -3,9 +3,14 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from scipy.special import jv
+from scipy.special import yv
 
 from geophires_x.Model import Model
+from geophires_x.NumpyUtils import np_trapz
 from geophires_x.SBTHydraulics import upstream_weights
+from geophires_x.SBTLinearSolver import cylinder_response
+from geophires_x.SBTLinearSolver import solve_step
 
 
 class JunctionTest(unittest.TestCase):
@@ -33,3 +38,25 @@ class JunctionTest(unittest.TestCase):
                     np.testing.assert_allclose(
                         model.reserv.NonLinearTime_temperature.value[:, 1], 22, atol=1e-6, rtol=0
                     )
+
+    def test_full_cylinder_tables(self):
+        for count, points in ((25, 200), (50, 400), (100, 500), (200, 1000), (400, 2000)):
+            grid = np.logspace(-10, 8, points)
+            arguments = np.logspace(-5, 5, count)
+            expected = [
+                2
+                / (2.5 * np.pi**3)
+                * np_trapz((1 - np.exp(-(grid**2) * a)) / (grid**3 * (jv(1, grid) ** 2 + yv(1, grid) ** 2)), grid)
+                for a in arguments
+            ]
+            np.testing.assert_array_equal(expected, cylinder_response(arguments, grid, 2.5))
+
+    def test_step_equivalence_and_singularity(self):
+        n = 40
+        rates = np.linspace(0.1, 1, n)
+        up = np.eye(n, k=-1)
+        args = (200.0, 0.7, rates, up, -rates, rates, np.eye(n), rates, 20.0, rates)
+        np.testing.assert_allclose(solve_step(*args, 'sparse'), solve_step(*args, 'dense'), atol=1e-12)
+        for method in ['dense', 'sparse']:
+            with self.assertRaisesRegex(np.linalg.LinAlgError, 'SBT linear system'):
+                solve_step(1.0, 1.0, rates, up, rates * 0, rates * 0, np.zeros_like(up), rates, 20.0, rates, method)

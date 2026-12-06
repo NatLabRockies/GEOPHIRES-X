@@ -19,6 +19,7 @@ from .NumpyUtils import np_trapz
 from .OptionList import FlowrateModel, InjectionTemperatureModel, Configuration, WorkingFluid
 from .Parameter import intParameter, floatParameter, OutputParameter, ReadParameter, strParameter, boolParameter
 from .Reservoir import Reservoir
+from .SBTLinearSolver import cylinder_response, solve_step, solver_method
 from .SBTHydraulics import balance_loop, upstream_weights
 from .Units import *
 from functools import lru_cache
@@ -1722,10 +1723,7 @@ class SBTReservoir(CylindricalReservoir):
         besselmaxarg = alpha_m * timeforlinesource / min(radiusvector)**2
         deltazbessel = np.logspace(-10, 8, NoDiscrInfCylIntegration)
         argumentbesselvec = np.logspace(np.log10(besselminarg) - 0.5, np.log10(besselmaxarg) + 0.5, NoArgumentsInfCylIntegration)
-        besselcylinderresult = np.zeros(NoArgumentsInfCylIntegration)
-
-        for i, argumentbessel in enumerate(argumentbesselvec):
-            besselcylinderresult[i] = 2 / (self.krock.value * np.pi**3) * np_trapz((1 - np.exp(-deltazbessel**2 * argumentbessel)) / (deltazbessel**3 * (jv(1, deltazbessel)**2 + yv(1, deltazbessel)**2)), deltazbessel)
+        besselcylinderresult = cylinder_response(argumentbesselvec, deltazbessel, self.krock.value)
 
         N = len(Deltaz)  # Number of elements
         elementcenters = 0.5 * np.column_stack((x[1:], y[1:], z[1:])) + 0.5 * np.column_stack((x[:-1], y[:-1], z[:-1]))  # Matrix that stores the mid point coordinates of each element
@@ -1735,12 +1733,6 @@ class SBTReservoir(CylindricalReservoir):
 
         for i in range(N):
             SMatrix[i, :] = np.sqrt((elementcenters[i, 0] - elementcenters[:, 0])**2 + (elementcenters[i, 1] - elementcenters[:, 1])**2 + (elementcenters[i, 2] - elementcenters[:, 2])**2)
-
-        SoverL = np.zeros((N, N))  # Initializes the ratio of spacing to element length matrix
-
-        for i in range(N):
-             SMatrix[i, :] = np.sqrt((elementcenters[i, 0] - elementcenters[:, 0])**2 + (elementcenters[i, 1] - elementcenters[:, 1])**2 + (elementcenters[i, 2] - elementcenters[:, 2])**2)
-        SoverL[i, :] = SMatrix[i, :] / Deltaz[i]
 
         SortedIndices = np.argsort(SMatrix, axis=1, kind = 'stable') # Getting the indices of the sorted elements
         SMatrixSorted = np.take_along_axis(SMatrix, SortedIndices, axis=1)  # Sorting the spacing matrix
@@ -1782,8 +1774,8 @@ class SBTReservoir(CylindricalReservoir):
         distributionz = np.delete(distributionz, interconnections, axis=0)
 
         # Initialize SBT algorithm linear system of equation matrices
-        L = np.zeros((3 * N, 3 * N))                # Will store the "left-hand side" of the system of equations
-        R = np.zeros((3 * N, 1))                    # Will store the "right-hand side" of the system of equations
+        method = solver_method()
+        heat_coefficient = -4 / np.pi / Dvector**2 / model.surfaceplant.rho_fluid.value / model.surfaceplant.cp_fluid.value
         Q = np.zeros((N, len(times)))               # Initializes the heat pulse matrix, i.e., the heat pulse emitted by each element at each time step
         self.Tresoutput.value = np.zeros(len(times))              # Initializes the production temperatures array
         Twprevious = BBinitial                       # At time zero, the initial fluid temperature corresponds to the initial local rock temperature
@@ -2000,63 +1992,20 @@ class SBTReservoir(CylindricalReservoir):
                     NPOP = NPOP.reshape((dimensions[1],dimensions[0])).T
 
             # Put everything together and calculate BB (= impact of all previous heat pulses from old neighbouring elements on current element at current time)
-                Qindicestotake = SortedIndicesRelevant.ravel().reshape((N * int(lastneighbourtoconsider[i]), 1))*np.ones((1,i-1)) + \
-                                np.ones((N * int(lastneighbourtoconsider[i]), 1)) * N * np.arange(i - 1)
-                Qindicestotake = Qindicestotake.astype(int)
-                Qlinear = Q.T.ravel()[Qindicestotake]
-                BBPS = NPOP * Qlinear
-                BBPS = np.sum(BBPS, axis=1)
-                BBPSindicestotake = np.arange(N).reshape((N, 1)) + N * np.arange(int(lastneighbourtoconsider[i])).reshape((1, int(lastneighbourtoconsider[i])))
-                BBPSMatrix = BBPS[BBPSindicestotake]
-                BB = np.sum(BBPSMatrix, axis=1)
+                neighbours = SortedIndicesRelevant.shape[1]
+                # Preserve the historical flattened Q lookup (time starts at column zero)
+                # and the Fortran ordering used to regroup pipe contributions.
+                Qlinear = Q[SortedIndicesRelevant.ravel(), :i-1]
+                BB = np.sum(np.sum(NPOP * Qlinear, axis=1).reshape(neighbours, N).T, axis=1)
 
             if i > 1:
                 BBCPOP = np.sum(CPOP * Q[:, 1:i], axis=1)
             else:
                 BBCPOP = np.zeros(N)
 
-            # Populate L and R for fluid heat balance for first element (which has the injection temperature specified)
-            # Solve temperatures relative to the surface datum. A uniform, zero-pulse
-            # equilibrium then has an exactly zero RHS, including for explicit steps.
-            previous_offset = Twprevious - self.Tsurf.value
-            L[0, 0] = 1 / Deltat + uvector[0] / Deltaz[0] * (self.percent_implicit.value) * 2
-            L[0, 2] = -4 / np.pi / Dvector[0]**2 / model.surfaceplant.rho_fluid.value / model.surfaceplant.cp_fluid.value
-            R[0, 0] = 1 / Deltat * previous_offset[0] + uvector[0] / Deltaz[0] * (Tinstore[i] - self.Tsurf.value) * 2 - uvector[0] / Deltaz[0] * previous_offset[0] * (1 - self.percent_implicit.value) * 2
-
-            # Populate L and R for rock temperature equation for first element
-            L[1, 0] = 1
-            L[1, 1] = -1
-            L[1, 2] = Rtvector[0]
-            R[1, 0] = 0
-            # Populate L and R for SBT algorithm for first element
-            L[2, np.arange(2,3*N,3)] = NPCP[0,0:N]
-            L[2,1] = 1
-            R[2, 0] = -BBCPOP[0].item() - BB[0].item() + (BBinitial[0] - self.Tsurf.value)
-
-            for iiii in range(2, N+1):
-                # Heat balance equation
-                L[0+(iiii - 1) * 3, 2 + (iiii - 1) * 3] = -4 / np.pi / Dvector[iiii-1] ** 2 / model.surfaceplant.rho_fluid.value / model.surfaceplant.cp_fluid.value
-
-                element = iiii - 1
-                rate = uvector[element] / Deltaz[element]
-                L[element * 3, 0::3] = -rate * self.percent_implicit.value * upstream[element]
-                L[element * 3, element * 3] += 1 / Deltat + rate * self.percent_implicit.value
-                R[element * 3, 0] = (previous_offset[element] / Deltat + rate * (1 - self.percent_implicit.value)
-                                     * (upstream[element] @ previous_offset - previous_offset[element]))
-
-                # Rock temperature equation
-                L[1 + (iiii - 1) * 3,  (iiii - 1) * 3] = 1
-                L[1 + (iiii - 1) * 3, 1 + (iiii - 1) * 3] = -1
-                L[1 + (iiii - 1) * 3, 2 + (iiii - 1) * 3] = Rtvector[iiii-1]
-                R[1 + (iiii - 1) * 3, 0] = 0
-
-                # SBT equation
-                L[2 + (iiii - 1) * 3, np.arange(2,3*N,3)] = NPCP[iiii-1, :N]
-                L[2 + (iiii - 1) * 3, 1 + (iiii - 1) * 3] = 1
-                R[2 + (iiii - 1) * 3, 0] = -BBCPOP[iiii - 1].item() - BB[iiii - 1].item() + (BBinitial[iiii - 1] - self.Tsurf.value)
-
-            # Solving the linear system of equations
-            Sol = np.linalg.solve(L, R)
+            Sol = solve_step(Deltat, self.percent_implicit.value, uvector / Deltaz, upstream, heat_coefficient,
+                             Rtvector, NPCP, Twprevious - self.Tsurf.value, Tinstore[i] - self.Tsurf.value,
+                             -BBCPOP - BB.ravel() + (BBinitial - self.Tsurf.value), method)
 
             # Extracting Q array for current heat pulses
             Q[:, i] = Sol.ravel()[2::3]
