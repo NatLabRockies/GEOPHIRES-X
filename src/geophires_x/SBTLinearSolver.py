@@ -42,7 +42,9 @@ def solve_step(dt, theta, rates, upstream, heat_coefficient, resistance, respons
     values = np.concatenate((1/dt + theta*rates, heat_coefficient, ones, -ones, resistance, ones,
                              -theta*rates[outlets]*upstream[outlets, inlets], response[receivers, emitters]))
     size = 3*n
-    sparse = method == 'sparse' or (method == 'auto' and size >= 192 and len(values) < size**2 / 5)
+    # At 312 unknowns the bundled low-temperature case saves little solve time
+    # and the coupled branch flows amplify pivot-order roundoff over 30 years.
+    sparse = method == 'sparse' or (method == 'auto' and size >= 384 and len(values) < size**2 / 5)
     if sparse:
         matrix = coo_matrix((values, (rows, cols)), shape=(size, size)).tocsc()
     else:

@@ -7,11 +7,12 @@ from unittest.mock import patch
 
 import numpy as np
 
-import geophires_x.SBTReservoir as sbt
 from geophires_x.Model import Model
 
 
 def capture(path):
+    import geophires_x.SBTReservoir as sbt
+
     model = Model(False, path)
     model.read_parameters()
     steps = []
