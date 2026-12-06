@@ -3126,34 +3126,7 @@ class Economics:
 
         self.build_price_models(model)
 
-        # do the additional economic calculations first, if needed, so the summaries below work.
-        if self.DoAddOnCalculations.value:
-            model.addeconomics.Calculate(model)
-
-        if self.DoSDACGTCalculations.value:
-            model.sdacgteconomics.Calculate(model)
-
-            # Consolidate S-DAC-GT CAPEX and OPEX into the main plant ledgers
-            max_carbon_capacity_tonnes = np.max(model.sdacgteconomics.CarbonExtractedAnnually.value)
-            sdac_overnight_capex_musd = (
-                                                    model.sdacgteconomics.CAPEX.value * model.sdacgteconomics.CAPEX_mult.value * max_carbon_capacity_tonnes) / 1_000_000.0
-            self.CCap.value += sdac_overnight_capex_musd
-
-            avg_carbon_extracted_tonnes = np.average(model.sdacgteconomics.CarbonExtractedAnnually.value)
-            sdac_annual_opex_usd = (
-                                               model.sdacgteconomics.OPEX.value + model.sdacgteconomics.storage.value + model.sdacgteconomics.transport.value) * avg_carbon_extracted_tonnes
-
-            if model.sdacgteconomics.sorbent_replacement_frequency.value > 0:
-                max_carbon_capacity_tonnes = np.max(model.sdacgteconomics.CarbonExtractedAnnually.value)
-                replacements_per_lifetime = int(
-                    model.surfaceplant.plant_lifetime.value / model.sdacgteconomics.sorbent_replacement_frequency.value)
-                annualized_replacement_usd = (
-                                                         max_carbon_capacity_tonnes * model.sdacgteconomics.sorbent_replacement_cost.value * replacements_per_lifetime) / model.surfaceplant.plant_lifetime.value
-                sdac_annual_opex_usd += annualized_replacement_usd
-
-            sdac_annual_opex_musd = sdac_annual_opex_usd / 1_000_000.0
-            self.Coam.value += sdac_annual_opex_musd
-
+        self.calculate_additional_economics(model)
         self.calculate_cashflow(model)
         self.apply_cashflow_royalties(model)
 
@@ -4046,11 +4019,12 @@ class Economics:
                 self.ElecEndPrice, self.ElecEscalationStart, self.ElecEscalationRate)
 
         if plant.enduse_option.value.has_direct_use_heat_component:
-            if plant.plant_type.value == PlantType.ABSORPTION_CHILLER:
-                if basis.includes(RoyaltyRevenueBasis.COOLING):
-                    add(RoyaltyRevenueBasis.COOLING, plant.cooling_kWh_Produced.value, self.CoolingStartPrice,
-                        self.CoolingEndPrice, self.CoolingEscalationStart, self.CoolingEscalationRate)
-            elif basis.includes(RoyaltyRevenueBasis.HEAT):
+            cooling = getattr(plant, 'cooling_kWh_Produced', None)
+            if cooling is not None and basis.includes(RoyaltyRevenueBasis.COOLING):
+                add(RoyaltyRevenueBasis.COOLING, cooling.value, self.CoolingStartPrice,
+                    self.CoolingEndPrice, self.CoolingEscalationStart, self.CoolingEscalationRate)
+            # In a cooling-only plant the reported heat drives the chiller and is never sold.
+            if plant.plant_type.value != PlantType.ABSORPTION_CHILLER and basis.includes(RoyaltyRevenueBasis.HEAT):
                 add(RoyaltyRevenueBasis.HEAT, self.royalty_heat_kwh(model), self.HeatStartPrice,
                     self.HeatEndPrice, self.HeatEscalationStart, self.HeatEscalationRate)
         return royalties
@@ -4162,6 +4136,35 @@ class Economics:
 
         return royalty_supplemental_payments_schedule_usd
 
+
+    def calculate_additional_economics(self, model: Model) -> None:
+        """Include optional project costs before calculating revenue and royalties."""
+        if self.DoAddOnCalculations.value:
+            model.addeconomics.Calculate(model)
+
+        if self.DoSDACGTCalculations.value:
+            model.sdacgteconomics.Calculate(model)
+
+            # Consolidate S-DAC-GT CAPEX and OPEX into the main plant ledgers
+            max_carbon_capacity_tonnes = np.max(model.sdacgteconomics.CarbonExtractedAnnually.value)
+            sdac_overnight_capex_musd = (
+                                                    model.sdacgteconomics.CAPEX.value * model.sdacgteconomics.CAPEX_mult.value * max_carbon_capacity_tonnes) / 1_000_000.0
+            self.CCap.value += sdac_overnight_capex_musd
+
+            avg_carbon_extracted_tonnes = np.average(model.sdacgteconomics.CarbonExtractedAnnually.value)
+            sdac_annual_opex_usd = (
+                                               model.sdacgteconomics.OPEX.value + model.sdacgteconomics.storage.value + model.sdacgteconomics.transport.value) * avg_carbon_extracted_tonnes
+
+            if model.sdacgteconomics.sorbent_replacement_frequency.value > 0:
+                max_carbon_capacity_tonnes = np.max(model.sdacgteconomics.CarbonExtractedAnnually.value)
+                replacements_per_lifetime = int(
+                    model.surfaceplant.plant_lifetime.value / model.sdacgteconomics.sorbent_replacement_frequency.value)
+                annualized_replacement_usd = (
+                                                         max_carbon_capacity_tonnes * model.sdacgteconomics.sorbent_replacement_cost.value * replacements_per_lifetime) / model.surfaceplant.plant_lifetime.value
+                sdac_annual_opex_usd += annualized_replacement_usd
+
+            sdac_annual_opex_musd = sdac_annual_opex_usd / 1_000_000.0
+            self.Coam.value += sdac_annual_opex_musd
 
     def calculate_cashflow(self, model: Model) -> None:
             """

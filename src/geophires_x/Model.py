@@ -224,9 +224,9 @@ class Model(object):
 
         # Once we are done reading and processing parameters,
         # we reset the objects to more specific objects based on user choices
-        # Handle the special case where the user defines it as AGS, but sets the temperature too high or the laterals > 1
-        # in that case, we revert to the classical version of the surfaceplant
-        if self.wellbores.IsAGS.value and self.wellbores.Tini < 375.0 and self.wellbores.numnonverticalsections.value == 1:
+        # Only the tabulated AGS wells use the CLGS surface plant. SBT uses the requested end use.
+        if (isinstance(self.wellbores, AGSWellBores) and self.wellbores.IsAGS.value
+                and self.wellbores.Tini < 375.0 and self.wellbores.numnonverticalsections.value == 1):
             self.surfaceplant = SurfacePlantAGS(self)
         elif self.surfaceplant.enduse_option.value not in [EndUseOptions.HEAT]:
             # if we are any doing power generation (only power, or CHP),

@@ -1,12 +1,11 @@
-import sys, math
-import numpy as np
+import math
+import os
+import sys
+
 import geophires_x.Model as Model
-from .Economics import Economics, calculate_cost_of_one_vertical_well, BuildPTCModel, CalculateRevenue, CalculateFinancialPerformance, CalculateLCOELCOHLCOC
-from .EconomicsUtils import BuildPricingModel, end_price_or_max
+from .Economics import Economics, calculate_cost_of_one_vertical_well, CalculateFinancialPerformance, CalculateLCOELCOHLCOC
 from .OptionList import Configuration, WellDrillingCostCorrelation, PlantType
-from geophires_x.Parameter import floatParameter
-from geophires_x.Units import *
-from geophires_x.OptionList import WorkingFluid, EndUseOptions, EconomicModel
+from .Units import LengthUnit
 
 
 def calculate_cost_of_lateral_section(model: Model, length_m: float, well_correlation: int,
@@ -273,106 +272,7 @@ class SBTEconomics(Economics):
         # Add in the FlatLicenseEtc, OtherIncentives, & TotalGrant
         self.CCap.value = self.CCap.value + self.FlatLicenseEtc.value - self.OtherIncentives.value - self.TotalGrant.value
 
-        # O&M costs
-        # calculate first O&M costs independent of whether oamtotalfixed is provided or not
-        # additional electricity cost for heat pump as end-use
-        if model.surfaceplant.plant_type.value == PlantType.HEAT_PUMP:  # heat pump:
-            self.averageannualheatpumpelectricitycost.value = np.average(
-                model.surfaceplant.heat_pump_electricity_kwh_used.value) * model.surfaceplant.electricity_cost_to_buy.value / 1E6  # M$/year
-
-        # district heating peaking fuel annual cost
-        if model.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING:  # district heating
-            self.annualngcost.value = model.surfaceplant.annual_ng_demand.value * self.ngprice.value / 1000 / self.peakingboilerefficiency.value  # array with annual O&M cost for peaking fuel
-            self.averageannualngcost.value = np.average(self.annualngcost.value)
-
-        # calculate average annual pumping costs in case no electricity is provided
-        if model.surfaceplant.plant_type.value in [PlantType.INDUSTRIAL, PlantType.ABSORPTION_CHILLER, PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]:
-            self.averageannualpumpingcosts.value = np.average(model.surfaceplant.PumpingkWh.value) * model.surfaceplant.electricity_cost_to_buy.value / 1E6  # M$/year
-
-        if not self.oamtotalfixed.Valid:
-            # labor cost
-            if model.surfaceplant.enduse_option.value == EndUseOptions.ELECTRICITY:  # electricity
-                if np.max(model.surfaceplant.ElectricityProduced.value) < 2.5:
-                    self.Claborcorrelation = 236. / 1E3  # M$/year
-                else:
-                    self.Claborcorrelation = (589. * math.log(
-                        np.max(model.surfaceplant.ElectricityProduced.value)) - 304.) / 1E3  # M$/year
-            else:
-                if np.max(model.surfaceplant.HeatExtracted.value) < 2.5 * 5.:
-                    self.Claborcorrelation = 236. / 1E3  # M$/year
-                else:
-                    self.Claborcorrelation = (589. * math.log(
-                        np.max(model.surfaceplant.HeatExtracted.value) / 5.) - 304.) / 1E3  # M$/year
-                # * 1.1 to convert from 2012 to 2016$ with BLS employment cost index (for utilities in March)
-            self.Claborcorrelation = self.Claborcorrelation * 1.1
-
-            # plant O&M cost
-            if self.oamplantfixed.Valid:
-                self.Coamplant.value = self.oamplantfixed.value
-            else:
-                self.Coamplant.value = self.oamplantadjfactor.value * (
-                        1.5 / 100. * self.Cplant.value + 0.75 * self.Claborcorrelation)
-
-            # wellfield O&M cost
-            if self.oamwellfixed.Valid:
-                self.Coamwell.value = self.oamwellfixed.value
-            else:
-                self.Coamwell.value = self.oamwelladjfactor.value * (
-                        1. / 100. * (self.Cwell.value + self.Cgath.value) + 0.25 * self.Claborcorrelation)
-
-            # water O&M cost
-            if self.oamwaterfixed.Valid:
-                self.Coamwater.value = self.oamwaterfixed.value
-            else:
-                # here is assumed 1 l per kg maybe correct with real temp. (M$/year) 925$/ML = 3.5$/1,000 gallon
-                # TODO parameterize
-                self.Coamwater.value = self.oamwateradjfactor.value * (model.wellbores.nprod.value *
-                                                                       model.wellbores.prodwellflowrate.value *
-                                                                       model.reserv.waterloss.value * model.surfaceplant.utilization_factor.value *
-                                                                       365. * 24. * 3600. / 1E6 * 925. / 1E6)
-
-            # additional O&M cost for absorption chiller if used
-            if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:  # absorption chiller:
-                if self.chilleropex.value == -1:
-                    self.chilleropex.value = self.chillercapex.value * 2 / 100  # assumed annual O&M for chiller is 2% of investment cost
-
-                # correct plant O&M cost as otherwise chiller opex would be counted double (subtract chiller capex from plant cost when calculating Coandmplant)
-                if self.oamplantfixed.Valid == False:
-                    self.Coamplant.value = self.oamplantadjfactor.value * (
-                        1.5 / 100. * (self.Cplant.value - self.chillercapex.value) + 0.75 * self.Claborcorrelation)
-
-            else:
-                self.chilleropex.value = 0
-
-            # district heating O&M cost
-            if model.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING:  # district heating
-                self.annualngcost.value = model.surfaceplant.annual_ng_demand.value * self.ngprice.value / 1000  # array with annual O&M cost for peaking fuel
-
-                if self.dhoandmcost.Provided:
-                    self.dhdistrictoandmcost.value = self.dhoandmcost.value  # M$/yr
-                else:
-                    self.dhdistrictoandmcost.value = 0.01 * self.dhdistrictcost.value + 0.02 * sum(
-                        model.surfaceplant.daily_heating_demand.value) * model.surfaceplant.electricity_cost_to_buy.value / 1000  # [M$/year] we assume annual district OPEX equals 1% of district CAPEX and 2% of total heat demand for pumping costs
-
-            else:
-                self.dhdistrictoandmcost.value = 0
-
-            self.Coam.value = self.Coamwell.value + self.Coamplant.value + self.Coamwater.value + self.chilleropex.value + self.dhdistrictoandmcost.value  # total O&M cost (M$/year)
-
-        else:
-            self.Coam.value = self.oamtotalfixed.value  # total O&M cost (M$/year)
-
-        if model.wellbores.redrill.value > 0:
-            # account for well redrilling
-            self.Coam.value = self.Coam.value + \
-                              (self.Cwell.value + self.Cstim.value) * model.wellbores.redrill.value / model.surfaceplant.plant_lifetime.value
-
-        # Add in the AnnualLicenseEtc and TaxRelief
-        self.Coam.value = self.Coam.value + self.AnnualLicenseEtc.value - self.TaxRelief.value
-
-        # partition the OPEX for CHP plants based on the CAPEX ratio
-        self.OPEX_cost_electricity_plant = self.Coam.value * self.CAPEX_heat_electricity_plant_ratio.value
-        self.OPEX_cost_heat_plant = self.Coam.value * (1.0 - self.CAPEX_heat_electricity_plant_ratio.value)
+        self.calculate_operating_and_maintenance_costs(model)
 
         # The Reservoir depth measure was arbitrarily changed to meters despite being defined in the docs as kilometers.
         # For display consistency sake, we need to convert it back
@@ -380,137 +280,9 @@ class SBTEconomics(Economics):
             model.reserv.depth.value = model.reserv.depth.value / 1000.0
             model.reserv.depth.CurrentUnits = LengthUnit.KILOMETERS
 
-        # build the PTC price models
-        self.PTCElecPrice = [0.0] * model.surfaceplant.plant_lifetime.value
-        self.PTCHeatPrice = [0.0] * model.surfaceplant.plant_lifetime.value
-        self.PTCCoolingPrice = [0.0] * model.surfaceplant.plant_lifetime.value
-        self.PTCCarbonPrice = [0.0] * model.surfaceplant.plant_lifetime.value
-        if self.PTCElec.Provided:
-            self.PTCElecPrice = BuildPTCModel(model.surfaceplant.plant_lifetime.value,
-                                              self.PTCDuration.value, self.PTCElec.value, self.PTCInflationAdjusted.value,
-                                              self.RINFL.value)
-        if self.PTCHeat.Provided:
-            self.PTCHeatPrice = BuildPTCModel(model.surfaceplant.plant_lifetime.value,
-                                              self.PTCDuration.value, self.PTCHeat.value, self.PTCInflationAdjusted.value,
-                                              self.RINFL.value)
-        if self.PTCCooling.Provided:
-            self.PTCCoolingPrice = BuildPTCModel(model.surfaceplant.plant_lifetime.value,
-                                                           self.PTCDuration.value, self.PTCCooling.value, self.PTCInflationAdjusted.value,
-                                                           self.RINFL.value)
-
-        # build the price models
-        self.ElecPrice.value = BuildPricingModel(model.surfaceplant.plant_lifetime.value,
-                                                           self.ElecStartPrice.value, end_price_or_max(self.ElecEndPrice),
-                                                           self.ElecEscalationStart.value, self.ElecEscalationRate.value,
-                                                           self.PTCElecPrice)
-        self.HeatPrice.value = BuildPricingModel(model.surfaceplant.plant_lifetime.value,
-                                                           self.HeatStartPrice.value, end_price_or_max(self.HeatEndPrice),
-                                                           self.HeatEscalationStart.value, self.HeatEscalationRate.value,
-                                                           self.PTCHeatPrice)
-        self.CoolingPrice.value = BuildPricingModel(model.surfaceplant.plant_lifetime.value,
-                                                              self.CoolingStartPrice.value, end_price_or_max(self.CoolingEndPrice),
-                                                              self.CoolingEscalationStart.value, self.CoolingEscalationRate.value,
-                                                              self.PTCCoolingPrice)
-        self.CarbonPrice.value = BuildPricingModel(model.surfaceplant.plant_lifetime.value,
-                                                             self.CarbonStartPrice.value, end_price_or_max(self.CarbonEndPrice),
-                                                             self.CarbonEscalationStart.value, self.CarbonEscalationRate.value,
-                                                             self.PTCCarbonPrice)
-
-        # do the additional economic calculations first, if needed, so the summaries below work.
-        if self.DoAddOnCalculations.value:
-            model.addeconomics.Calculate(model)
-        if self.DoSDACGTCalculations.value:
-            model.sdacgteconomics.Calculate(model)
-
-        # Calculate cashflow and cumulative cash flow
-        total_duration = model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value
-        self.ElecRevenue.value = [0.0] * total_duration
-        self.ElecCummRevenue.value = [0.0] * total_duration
-        self.HeatRevenue.value = [0.0] * total_duration
-        self.HeatCummRevenue.value = [0.0] * total_duration
-        self.CoolingRevenue.value = [0.0] * total_duration
-        self.CoolingCummRevenue.value = [0.0] * total_duration
-        self.CarbonRevenue.value = [0.0] * total_duration
-        self.CarbonCummCashFlow.value = [0.0] * total_duration
-        self.TotalRevenue.value = [0.0] * total_duration
-        self.TotalCummRevenue.value = [0.0] * total_duration
-        self.CarbonThatWouldHaveBeenProducedTotal.value = 0.0
-
-        # Based on the style of the project, calculate the revenue & cumulative revenue
-        if model.surfaceplant.enduse_option.value == EndUseOptions.ELECTRICITY:
-            self.ElecRevenue.value, self.ElecCummRevenue.value = CalculateRevenue(
-                model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
-                model.surfaceplant.NetkWhProduced.value, self.ElecPrice.value)
-            self.TotalRevenue.value = self.ElecRevenue.value.copy()
-            #self.TotalCummRevenue.value = self.ElecCummRevenue.value
-        elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER]:
-            self.HeatRevenue.value, self.HeatCummRevenue.value = CalculateRevenue(
-                model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
-                model.surfaceplant.HeatkWhProduced.value, self.HeatPrice.value)
-            self.TotalRevenue.value = self.HeatRevenue.value.copy()
-            #self.TotalCummRevenue.value = self.HeatCummRevenue.value
-        elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and model.surfaceplant.plant_type.value in [PlantType.ABSORPTION_CHILLER]:
-            self.CoolingRevenue.value, self.CoolingCummRevenue.value = CalculateRevenue(
-                model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
-                model.surfaceplant.cooling_kWh_Produced.value, self.CoolingPrice.value)
-            self.TotalRevenue.value = self.CoolingRevenue.value.copy()
-            #self.TotalCummRevenue.value = self.CoolingCummRevenue.value
-        elif model.surfaceplant.enduse_option.value in [EndUseOptions.COGENERATION_TOPPING_EXTRA_HEAT,
-                                                        EndUseOptions.COGENERATION_TOPPING_EXTRA_ELECTRICITY,
-                                                        EndUseOptions.COGENERATION_BOTTOMING_EXTRA_ELECTRICITY,
-                                                        EndUseOptions.COGENERATION_BOTTOMING_EXTRA_HEAT,
-                                                        EndUseOptions.COGENERATION_PARALLEL_EXTRA_HEAT,
-                                                        EndUseOptions.COGENERATION_PARALLEL_EXTRA_ELECTRICITY]:  # co-gen
-            # else:
-            self.ElecRevenue.value, self.ElecCummRevenue.value = CalculateRevenue(
-                model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
-                model.surfaceplant.NetkWhProduced.value, self.ElecPrice.value)
-            self.HeatRevenue.value, self.HeatCummRevenue.value = CalculateRevenue(
-                model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
-                model.surfaceplant.HeatkWhProduced.value, self.HeatPrice.value)
-
-            for i in range(0, model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value, 1):
-                self.TotalRevenue.value[i] = self.ElecRevenue.value[i] + self.HeatRevenue.value[i]
-                #if i > 0:
-                #    self.TotalCummRevenue.value[i] = self.TotalCummRevenue.value[i - 1] + self.TotalRevenue.value[i]
-
-        if self.DoCarbonCalculations.value:
-            self.CarbonRevenue.value, self.CarbonCummCashFlow.value, self.CarbonThatWouldHaveBeenProducedAnnually.value, \
-             self.CarbonThatWouldHaveBeenProducedTotal.value = CalculateCarbonRevenue(model,
-                                                                                                model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value,
-                                                                                                self.CarbonPrice.value, self.GridCO2Intensity.value, self.NaturalGasCO2Intensity.value,
-                                                                                                model.surfaceplant.NetkWhProduced.value, model.surfaceplant.HeatkWhProduced.value)
-            for i in range(model.surfaceplant.construction_years.value, model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value, 1):
-                self.TotalRevenue.value[i] = self.TotalRevenue.value[i] + self.CarbonRevenue.value[i]
-                #self.TotalCummRevenue.value[i] = self.TotalCummRevenue.value[i] + self.CarbonCummCashFlow.value[i]
-
-        # for the sake of display, insert zeros at the beginning of the pricing arrays
-        for i in range(0, model.surfaceplant.construction_years.value, 1):
-            self.ElecPrice.value.insert(0, 0.0)
-            self.HeatPrice.value.insert(0, 0.0)
-            self.CoolingPrice.value.insert(0, 0.0)
-            self.CarbonPrice.value.insert(0, 0.0)
-
-        # Insert the cost of construction into the front of the array that will be used to calculate NPV
-        # the convention is that the upfront CAPEX is negative
-        # This is the same for all projects
-        ProjectCAPEXPerConstructionYear = self.CCap.value / model.surfaceplant.construction_years.value
-        for i in range(0, model.surfaceplant.construction_years.value, 1):
-            self.TotalRevenue.value[i] = -1.0 * ProjectCAPEXPerConstructionYear
-            self.TotalCummRevenue.value[i] = -1.0 * ProjectCAPEXPerConstructionYear
-#        self.TotalRevenue.value, self.TotalCummRevenue.value = CalculateTotalRevenue(
-#            model.surfaceplant.plant_lifetime.value, model.surfaceplant.construction_years.value, self.CCap.value,
-#                self.Coam.value, self.TotalRevenue.value, self.TotalCummRevenue.value)
-
-        # Do a one-time calculation that accounts for OPEX - no OPEX in the first year.
-        for i in range(model.surfaceplant.construction_years.value,
-                       model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value, 1):
-            self.TotalRevenue.value[i] = self.TotalRevenue.value[i] - self.Coam.value
-
-        # Now do a one-time calculation that calculates the cumulative cash flow after everything else has been accounted for
-        for i in range(1, model.surfaceplant.plant_lifetime.value + model.surfaceplant.construction_years.value, 1):
-            self.TotalCummRevenue.value[i] = self.TotalCummRevenue.value[i-1] + self.TotalRevenue.value[i]
-
+        self.build_price_models(model)
+        self.calculate_additional_economics(model)
+        self.calculate_cashflow(model)
         self.apply_cashflow_royalties(model)
 
         # Calculate more financial values using numpy financials
@@ -535,4 +307,3 @@ class SBTEconomics(Economics):
 
         self._calculate_derived_outputs(model)
         model.logger.info(f'complete {__class__!s}: {sys._getframe().f_code.co_name}')
-
