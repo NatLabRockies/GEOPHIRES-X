@@ -103,8 +103,8 @@ class SurfacePlantHeatPump(SurfacePlant):
         # to call this method from you class, which can effectively run the calculations of the superclass, making all
         # the values available to your methods. but you had better have set all the parameters!
 
-        self.HeatExtracted.value = model.wellbores.nprod.value * model.wellbores.prodwellflowrate.value * model.reserv.cpwater.value * (
-                model.wellbores.ProducedTemperature.value - model.wellbores.Tinj.value) / 1E6  # heat extracted from geofluid [MWth]
+        self.HeatExtracted.value = model.wellbores.nprod.value * model.wellbores.operating_flow_rate * model.reserv.cpwater.value * (
+                model.wellbores.ProducedTemperature.value - model.wellbores.operating_injection_temperature) / 1E6  # heat extracted from geofluid [MWth]
 
         self.HeatProduced.value = (self.HeatExtracted.value * self.heat_pump_cop.value / (self.heat_pump_cop.value - 1) *
                                    self.enduse_efficiency_factor.value)  # [MWth]
