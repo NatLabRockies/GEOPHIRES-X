@@ -60,7 +60,15 @@ Initial Windows baseline, median of three with min–max in parentheses. Cold ti
 | SBT Lo T | 9.33 (8.18–9.61) | 5.07 (4.79–5.26) |
 | SBT Hi T | 27.57 (24.90–32.08) | 24.06 (22.02–24.84) |
 
-In a subsequent before/after series with competing local work the median cold/warm pairs were 7.38/2.53 → 8.51/2.42 s for the conventional control, 12.33/6.43 → 11.70/5.36 s for Lo T, and 34.70/27.15 → 37.08/33.11 s for Hi T. These runs do not establish an end-to-end speedup for Hi T.
+In a subsequent before/after series with competing local work the median cold/warm pairs were 7.38/2.53 → 8.51/2.42 s for the conventional control, 12.33/6.43 → 11.70/5.36 s for Lo T, and 34.70/27.15 → 37.08/33.11 s for Hi T. A second series alternating revisions three times measured median warm Lo T 10.16 ? 7.62 s and Hi T 44.56 ? 35.87 s. The final finite-line geometry revision measured the following times under concurrent load.
+
+| Input | Final cold, s | Final warm, s |
+| --- | ---: | ---: |
+| Conventional example1 | 11.21 (9.76?11.37) | 3.01 (2.70?3.06) |
+| SBT Lo T | 11.32 (11.14?12.49) | 5.14 (4.91?5.78) |
+| SBT Hi T | 39.82 (33.57?40.89) | 33.52 (24.53?34.68) |
+
+The conventional control also varied substantially with machine load. Use the within-run dense/sparse comparisons for the Rice speed estimate.
 
 ## Monte Carlo
 
@@ -73,11 +81,12 @@ Windows measurements used seed 25993. Price-only sampled starting heat sale pric
 | Ensemble | Workers × BLAS | Valid | Thermal solves | Wall median (range), s | Valid cases/h at median | Peak tree RSS range, MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Price, cached, 3 runs | 4 × 1 | 500 | 1 | 33.90 (33.25–38.34) | 53,090 | 1,294–1,309 |
+| Price, cached after finite-line change, 3 runs under load | 4 ? 1 | 500 | 1 | 58.32 (49.65?61.22) | 30,865 | 1,295?1,319 |
 | Price, uncached, 1 run | 4 × 1 | 500 | 500 | 946.08 | 1,903 | 1,301 |
 | Mixed, cached, 3 runs | 2 × 1 | 8 | 8 | 48.50 (48.18–60.55) | 594 | 756–758 |
 | Geometry, cached, 3 runs | 2 × 1 | 8 | 8 | 76.76 (64.83–76.76) | 375 | 752–770 |
 
-All 500 ordered output rows and inputs matched between cached and uncached runs, SHA-256 `7671233a700fae2e297c44c35f17b972ae7acc33cd2e50b4aa7b99e59dcde098`. A separate instrumented run recorded one solve, 500 economic evaluations and the same hash in 38.95 s. Independent uncached mixed and geometry runs took 34.44 and 29.23 s respectively. Both had eight solves, eight economic evaluations and identical case rows to their cached counterparts. Thus these studies demonstrate correct misses, with no measured reuse benefit. Eight price-only draws at 1 × 1, 2 × 1 and 2 × 2 gave median times of 26.01, 26.44 and 26.35 s respectively and identical rows. The 500-case throughput measurements are local Windows measurements.
+All 500 ordered output rows and inputs matched between cached and uncached runs, SHA-256 `7671233a700fae2e297c44c35f17b972ae7acc33cd2e50b4aa7b99e59dcde098`. A separate instrumented run recorded one solve, 500 economic evaluations and the same hash in 38.95 s. All three final cached runs also recorded 500 economic evaluations and the same hash. Independent uncached mixed and geometry runs took 34.44 and 29.23 s respectively. Both had eight solves, eight economic evaluations and identical case rows to their cached counterparts. Thus these studies demonstrate correct misses, with no measured reuse benefit. Eight price-only draws at 1 × 1, 2 × 1 and 2 × 2 gave median times of 26.01, 26.44 and 26.35 s respectively and identical rows. The 500-case throughput measurements are local Windows measurements.
 
 ## Reproduction
 
@@ -88,7 +97,7 @@ Run from the repository root in a writable checkout. Python 3.11 is used in the 
 ```powershell
 py -3.11 -m venv .venv
 .venv/Scripts/Activate.ps1
-python -m pip install -e . pytest psutil
+python -m pip install -e . pytest psutil Jinja2
 $env:MPLBACKEND='Agg'
 $env:OPENBLAS_NUM_THREADS='1'
 $env:OMP_NUM_THREADS='1'
@@ -119,7 +128,7 @@ python -m pytest -q tests
 ```sh
 python3.11 -m venv .venv
 . .venv/bin/activate
-python -m pip install -e . pytest psutil
+python -m pip install -e . pytest psutil Jinja2
 export MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 CI=true
 out="$(mktemp -d)"
 GEOPHIRES_SBT_SOLVER=dense python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt "$out/dense.npz" --rice-energy

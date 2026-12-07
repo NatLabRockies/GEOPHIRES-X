@@ -467,11 +467,17 @@ def main(command_line_args=None):
     if min(seed, retries) < 0 or iterations < 1:
         raise ValueError('Seed and retries must be nonnegative and iterations must be positive')
     code = Path(args.Code_File)
-    # Accept the historical bare program names as well as explicit script paths.
-    if code.parent == Path() and not code.exists():
-        builtin_dirs = {'GEOPHIRESv3.py': 'geophires_x', 'HIP_RA.py': 'hip_ra', 'hip_ra_x.py': 'hip_ra_x'}
-        if code.name in builtin_dirs:
-            code = Path(__file__).resolve().parents[1] / builtin_dirs[code.name] / code
+    # A wheel can be invoked with the checkout's copy of the same entry script.
+    # Compare once in the parent. A custom script with the same name stays external.
+    builtin_dirs = {'GEOPHIRESv3.py': 'geophires_x', 'HIP_RA.py': 'hip_ra', 'hip_ra_x.py': 'hip_ra_x'}
+    if code.name in builtin_dirs:
+        builtin = Path(__file__).resolve().parents[1] / builtin_dirs[code.name] / code.name
+        if code.parent == Path() and not code.exists():
+            code = builtin
+        elif code.is_file() and code.resolve() != builtin:
+            # Source trees and wheels may use different line endings.
+            if code.read_bytes().splitlines() == builtin.read_bytes().splitlines():
+                code = builtin
     args.Code_File = str(code.resolve())
     args.Input_file = str(Path(args.Input_file).resolve())
     default_workers = min(2 if os.name == 'nt' else 4, os.cpu_count() or 1)

@@ -46,7 +46,9 @@ class BatchTest(unittest.TestCase):
         ]
 
     def test_repeatable_rows_fresh_economics_and_shared_thermal_state(self):
-        rows, cases = self.batch(2)
+        script = self.folder / 'GEOPHIRESv3.py'
+        script.write_bytes((self.root / 'src/geophires_x/GEOPHIRESv3.py').read_bytes())
+        rows, cases = self.batch(2, program=script)
         self.assertEqual(len(set(rows)), 3)
         self.assertEqual(sum(c['thermal_solves'] for c in cases), 1)
         self.assertEqual(sum(c['economic_evaluations'] for c in cases), 3)
@@ -68,7 +70,7 @@ class BatchTest(unittest.TestCase):
         self.assertIsNone(thermal_key(model, {}))
 
     def test_external_retry_preserves_case_draw(self):
-        program = self.folder / 'external.py'
+        program = self.folder / 'GEOPHIRESv3.py'
         program.write_text(
             'from pathlib import Path\nimport sys\n'
             'draw = Path(sys.argv[1]).read_text().splitlines()[-1].split(",")[1].strip()\n'
