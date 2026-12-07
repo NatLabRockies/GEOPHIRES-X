@@ -42,7 +42,9 @@ def solve_step(dt, theta, rates, upstream, heat_coefficient, resistance, respons
     right = np.zeros((n, 3))
     right[:, 0] = previous / dt + rates * (1 - theta) * (
         np.einsum('ij,j->i', upstream, previous) - previous)
-    right[0, 0] += rates[0] * injection
+    # Keep the corrected dense inlet row's operation order in sensitive flow-reversal cases.
+    right[0, 0] = (1/dt * previous[0] + rates[0] * injection
+                   - rates[0] * previous[0] * (1 - theta))
     right[:, 2] = rock_rhs
     rhs = right.ravel()
 

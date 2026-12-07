@@ -561,7 +561,7 @@ class SBTReservoir(CylindricalReservoir):
         self.SBTAccuracyDesired = self.ParameterDict[self.SBTAccuracyDesired.Name] = intParameter(
             "SBT Accuracy Desired",
             DefaultValue=1,
-            AllowableRange=[1, 5],
+            AllowableRange=[1, 2, 3, 4, 5],
             UnitType=Units.NONE,
             ErrMessage="assume default SBT accuracy desired (1)",
             ToolTipText="Must be 1, 2, 3, 4 or 5 with 1 lowest accuracy and 5 highest accuracy. "
