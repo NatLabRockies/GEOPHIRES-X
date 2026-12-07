@@ -488,7 +488,7 @@ def main(command_line_args=None):
         workers = min(workers, 61)  # ProcessPoolExecutor limit on Windows
     context = multiprocessing.get_context('spawn')
     cache_enabled = os.getenv('GEOPHIRES_MC_THERMAL_CACHE', '1') != '0'
-    locks = [context.Lock() for _ in range(min(32, 2 * workers))] if cache_enabled else []
+    locks = [context.Condition() for _ in range(min(32, 2 * workers))] if cache_enabled else []
     records = []
     tasks = ((i, seed, inputs, outputs, args, python_path, retries) for i in range(iterations))
     with tempfile.TemporaryDirectory(prefix='geophires-batch-') as cache_dir:

@@ -2,10 +2,16 @@ import json
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
+from threading import Condition
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from geophires_monte_carlo.MC_GeoPHIRES3 import main
+from geophires_monte_carlo.thermal_cache import FIELDS
+from geophires_monte_carlo.thermal_cache import calculate_cached
 from geophires_monte_carlo.thermal_cache import thermal_key
 from geophires_x.Model import Model
 
@@ -21,6 +27,22 @@ class BatchTest(unittest.TestCase):
             (self.root / 'benchmarks/rice_sbt.txt').read_text()
             + '\nNumber of Multilateral Sections, 2\nPlant Lifetime, 1\n'
         )
+
+    def test_distinct_keys_can_solve_concurrently_in_one_slot(self):
+        condition = Condition()
+        both_solving = Barrier(2)
+
+        def calculate(key):
+            reservoir = SimpleNamespace(**{field: SimpleNamespace(value=0) for field in FIELDS})
+            reservoir.loop_hydraulics = [0], [0]
+            reservoir.operating_profiles = None, None
+            model = SimpleNamespace(reserv=reservoir)
+            calculate_cached(model, key, self.folder, [condition], lambda: both_solving.wait(timeout=10))
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            list(workers.map(calculate, ['a' * 64, 'b' * 64]))
+        self.assertEqual([p.name for p in self.folder.glob('*.npz')], ['0.npz'])
+        self.assertFalse(list(self.folder.glob('*.pending')))
 
     def batch(self, workers, cache=True, extra='', program=None):
         diag = self.folder / 'diagnostics.json'

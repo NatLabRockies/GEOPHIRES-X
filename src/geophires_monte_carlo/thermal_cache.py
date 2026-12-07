@@ -80,14 +80,18 @@ def thermal_key(model, profiles):
 
 
 def calculate_cached(model, key, directory, locks, solve):
-    """One slot lock covers lookup, solve and atomic publish."""
+    """Claim each missing key and solve outside the slot lock."""
     if key is None or not locks:
         solve()
         return
     slot = int(key[:16], 16) % len(locks)
     path = Path(directory) / f'{slot}.npz'
     reservoir = model.reserv
-    with locks[slot]:
+    condition = locks[slot]
+    claim = path.with_name(f'{key}.pending')
+    with condition:
+        while claim.exists():
+            condition.wait()
         if path.exists():
             with np.load(path, allow_pickle=False) as saved:
                 if str(saved['key']) == key:
@@ -97,6 +101,8 @@ def calculate_cached(model, key, directory, locks, solve):
                     reservoir.loop_hydraulics = saved['times'], saved['hydraulics']
                     reservoir.operating_profiles = tuple(saved[k] if saved[k].size else None for k in ('flow', 'inlet'))
                     return
+        claim.touch()
+    try:
         solve()
         state = {field: np.asarray(getattr(reservoir, field).value) for field in FIELDS}
         times, hydraulics = reservoir.loop_hydraulics
@@ -105,6 +111,11 @@ def calculate_cached(model, key, directory, locks, solve):
             times=times, hydraulics=hydraulics, flow=[] if flow is None else flow, inlet=[] if inlet is None else inlet
         )
         if sum(np.asarray(value).nbytes for value in state.values()) <= 8 * 1024**2:
-            temporary = path.with_suffix('.new.npz')
+            temporary = path.with_name(f'{key}.new.npz')
             np.savez(temporary, key=key, **state)
-            temporary.replace(path)
+            with condition:
+                temporary.replace(path)
+    finally:
+        with condition:
+            claim.unlink()
+            condition.notify_all()
