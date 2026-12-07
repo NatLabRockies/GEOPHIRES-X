@@ -523,7 +523,7 @@
       "maximum": 150
     },
     "Flowrate Model": {
-      "description": "Must be 1 or 2. '1' means the user provides a constant mass flow rate. '1' means the user provides an excel file with a mass flow rate profile.",
+      "description": "Must be 1 or 2. '1' means the user provides a constant mass flow rate. '2' means the user provides an Excel file with a mass flow rate profile.",
       "type": "integer",
       "units": null,
       "category": "Reservoir",
@@ -541,7 +541,7 @@
       "maximum": null
     },
     "Injection Temperature Model": {
-      "description": "Must be 1 or 2. '1' means the user provides a constant injection temperature. '1' means the user provides an excel file with an injection temperature profile.",
+      "description": "Must be 1 or 2. '1' means the user provides a constant injection temperature. '2' means the user provides an Excel file with an injection temperature profile.",
       "type": "integer",
       "units": null,
       "category": "Reservoir",
@@ -1064,6 +1064,24 @@
       "default": 0.01,
       "minimum": 0.01,
       "maximum": 100.0
+    },
+    "SBT Surface Charge Pressure": {
+      "description": "Absolute surface pressure for closed-loop water properties. Subsurface properties use this pressure plus a reference hydrostatic column of 1000 kg/m^3.",
+      "type": "number",
+      "units": "kPa",
+      "category": "Well Bores",
+      "default": 10000.0,
+      "minimum": 1.0,
+      "maximum": 100000.0
+    },
+    "SBT Surface Equipment Pressure Drop": {
+      "description": "Surface circuit loss per loop at the specified Production Flow Rate per Well. Scales with the square of the flow ratio for file-supplied flows.",
+      "type": "number",
+      "units": "kPa",
+      "category": "Well Bores",
+      "default": 68.95,
+      "minimum": 0.0,
+      "maximum": 100000.0
     },
     "Vertical Section Length": {
       "description": "length/depth to the bottom of the vertical wellbores",
