@@ -315,7 +315,10 @@ def _case_row(case_id, seed, input_values, outputs, args, python_path, counts):
             s1 = get_output(out)
             if s1 is None:
                 raise ValueError(f'Missing or ambiguous output: {out}')
-            result_s += s1.split(':', 1)[1].split()[0] + ', '
+            value = s1.split(':', 1)[1].split()[0]
+            if float(value) == -9999:
+                raise ValueError(f'Simulation returned missing value for {out}')
+            result_s += value + ', '
 
         # append the input values to the output values so the optimal input values are easy to find,
         # the form "inputVar:Rando;nextInputVar:Rando..."
@@ -503,18 +506,10 @@ def main(command_line_args=None):
         s = f.readline()  # skip the first line
         all_results = f.readlines()
 
-    result_count = 0
     results = []
     for line in all_results:
-        result_count = result_count + 1
-        if '-9999.0' not in line and len(s) > 1:
-            line = line.strip()
-            if len(line) > 10:
-                line, sep, tail = line.partition(', (')  # strip off the Input Variable Values
-                line = line.replace('(', '').replace(')', '')  # strip off the ()
-                results.append([float(y) for y in line.split(',')])
-        else:
-            logger.warning(f'-9999.0 or space found in line {result_count!s}')
+        output_values, _, _ = line.partition(', (')
+        results.append([float(value) for value in output_values.split(',')])
 
     actual_records_count = len(results)
     if len(results) < 1:

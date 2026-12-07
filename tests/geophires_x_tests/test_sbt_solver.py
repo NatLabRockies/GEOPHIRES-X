@@ -59,7 +59,15 @@ class JunctionTest(unittest.TestCase):
                     )
                     model = Model(False, path)
                     model.read_parameters()
-                    model.reserv.Calculate(model)
+
+                    def equilibrium_step(*args):
+                        solution = solve_step(*args)
+                        # All native fluid/wall offsets and heat pulses must stay zero.
+                        np.testing.assert_array_equal(solution, np.zeros_like(solution))
+                        return solution
+
+                    with patch('geophires_x.SBTReservoir.solve_step', equilibrium_step):
+                        model.reserv.Calculate(model)
                     np.testing.assert_allclose(
                         model.reserv.NonLinearTime_temperature.value[:, 1], 22, atol=1e-6, rtol=0
                     )

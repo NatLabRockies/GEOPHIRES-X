@@ -2,6 +2,7 @@
 
 import argparse
 import time
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,7 +11,7 @@ import numpy as np
 from geophires_x.Model import Model
 
 
-def capture(path):
+def capture(path, matrix_stats=False):
     import geophires_x.SBTReservoir as sbt
 
     model = Model(False, path)
@@ -30,8 +31,25 @@ def capture(path):
         return solution
 
     start = time.perf_counter()
-    with patch.object(target, original.__name__, record):
+    with ExitStack() as patches:
+        patches.enter_context(patch.object(target, original.__name__, record))
+        if matrix_stats:
+            import geophires_x.SBTLinearSolver as linear
+
+            samples = []
+            factor = linear.splu
+
+            def count(matrix):
+                samples.append((matrix.shape[0], matrix.count_nonzero()))
+                return factor(matrix)
+
+            patches.enter_context(patch.object(linear, 'splu', count))
         model.Calculate()
+    if matrix_stats and samples:
+        print(
+            'Sparse (unknowns, nonzeros) at five equally spaced timesteps:',
+            [samples[i] for i in np.linspace(0, len(samples) - 1, 5, dtype=int)],
+        )
     print(f'{path.name}: model {time.perf_counter()-start:.3f}s; linear steps {sum(elapsed):.3f}s')
     states = np.array(steps)
     return {
@@ -84,8 +102,9 @@ if __name__ == '__main__':
     parser.add_argument('destination', type=Path)
     parser.add_argument('--compare', type=Path)
     parser.add_argument('--rice-energy', action='store_true')
+    parser.add_argument('--matrix-stats', action='store_true')
     args = parser.parse_args()
-    data = capture(args.deck.resolve())
+    data = capture(args.deck.resolve(), args.matrix_stats)
     np.savez(args.destination, **data)
     if args.rice_energy:
         check_rice_energy(data)

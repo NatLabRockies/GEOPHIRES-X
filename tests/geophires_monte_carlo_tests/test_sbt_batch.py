@@ -81,3 +81,18 @@ class BatchTest(unittest.TestCase):
         self.assertTrue(all(c['valid'] and len(c['errors']) == 1 for c in cases))
         independent, _ = self.batch(1, program=program)
         self.assertEqual(independent, rows)
+
+    def test_failed_case_keeps_its_id_across_worker_counts(self):
+        program = self.folder / 'missing.py'
+        program.write_text(
+            'from pathlib import Path\nimport sys\n'
+            'price = float(Path(sys.argv[1]).read_text().splitlines()[-1].split(",")[1])\n'
+            'value = price if price >= .06 else -9999.0\n'
+            'Path(sys.argv[2]).write_text(f"  Project NPV: {value} MUSD\\n")\n'
+        )
+        rows, cases = self.batch(2, extra='RETRIES, 1\n', program=program)
+        independent, single = self.batch(1, cache=False, extra='RETRIES, 1\n', program=program)
+        self.assertEqual((independent, single), (rows, cases))
+        self.assertEqual([(case['case_id'], case['valid']) for case in cases], [(0, True), (1, True), (2, False)])
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(cases[2]['errors']), 2)
