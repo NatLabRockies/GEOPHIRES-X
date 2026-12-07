@@ -35,7 +35,7 @@ Pumping tests cover laminar and turbulent friction, signed gravity, a naturally 
 
 ## Solver performance and equivalence
 
-With 330 Rice elements there are 990 unknowns. The first measured matrix had 2,650 nonzeros. Four later samples had 2,698 each. Branch reversal changes upwind connections. The solver constructs coefficient indices and values, converts COO to CSC, orders and factors with SciPy SuperLU, solves, and checks a componentwise backward residual. Timings include these operations and fresh numeric factors for each step. The dense option uses NumPy LU. Auto selects sparse at 384 or more unknowns and less than 20% coefficient density. The size crossover was measured on one host. The density guard limits application to sparse systems.
+With 330 Rice elements there are 990 unknowns. The first measured matrix had 2,650 nonzeros. Four later samples had 2,698 each. The active thermal neighbours and upwind connections determine the count. The solver constructs coefficient indices and values, converts COO to CSC, orders and factors with SciPy SuperLU, solves, and checks a componentwise backward residual. Timings include these operations and fresh numeric factors for each step. The dense option uses NumPy LU. Auto selects sparse at 384 or more unknowns and less than 20% coefficient density. The size crossover was measured on one host. The density guard limits application to sparse systems.
 
 | Environment | Full model dense → sparse, s | All linear steps dense → sparse, s |
 | --- | ---: | ---: |
@@ -48,7 +48,7 @@ Hosted values are single runs, including the full 30-year trajectory on each pla
 
 Forced sparse on the 312-unknown low-temperature example differed from the corrected dense outlet by up to 0.000931 °C and internal temperatures by 0.01062 °C. Late lateral flow reversal amplifies differences in pivoting and subsequent hydraulic splits. Even corrected dense reports vary between BLAS implementations. Auto uses dense on this example. Its report regression checks frozen engineering and reservoir inputs and uses an independently assembled corrected dense system on the same runner for all report results. Equivalence checks use 10⁻⁶ °C **absolute** tolerance for temperature, 10⁻⁸ relative for well-scaled energy and 10⁻⁶ absolute for near-zero reported energy. The first-law test uses 10⁻⁴ W absolute.
 
-Step replay for 8, 32, 64, 128 and 330 elements gave dense/sparse milliseconds of 0.082/0.284, 0.154/0.319, 0.416/0.374, 2.637/0.574 and 24.623/1.867. Accuracy-5 cylinder table replay on Windows took a median 1,178 ms before and 28.3 ms after, with identical values. Full tables are tested at all five accuracy levels. A 330-element, four-neighbour history-index replay reduced median lookup time from 5.63 to 0.78 ms and traced peak allocations from 3.93 to 1.21 MiB. The optimized geometry setup also removes a duplicate pairwise distance calculation and retains stable distance ordering. A local profiled dense Rice run spent 6.11 s in dense solving and 4.61 s in water property calls. Profiled and uninstrumented times are separate measurements.
+Step replay for 8, 32, 64, 128 and 330 elements gave dense/sparse milliseconds of 0.082/0.284, 0.154/0.319, 0.416/0.374, 2.637/0.574 and 24.623/1.867. Accuracy-5 cylinder table replay on Windows took a median 1,178 ms before and 28.3 ms after, with identical values. Full tables are tested at all five accuracy levels. A 330-element, four-neighbour history-index replay reduced median lookup time from 5.63 to 0.78 ms and traced peak allocations from 3.93 to 1.21 MiB. The optimized geometry setup also removes a duplicate pairwise distance calculation and retains stable distance ordering. Finite line-source history now gathers precomputed quadrature distances by neighbour rank and historical timestep. Distance reuse has an 8 MiB limit with an on-demand fallback for large grids. The Rice and hot-example native histories and downstream results matched exactly before and after this change. The low-temperature case matched its independently captured corrected dense trajectory. A local profiled dense Rice run spent 6.11 s in dense solving and 4.61 s in water property calls. Profiled and uninstrumented times are separate measurements.
 
 ### Bundled examples
 
@@ -98,6 +98,7 @@ $out = Join-Path $env:TEMP 'geophires-sbt-study'
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:GEOPHIRES_SBT_SOLVER='dense'
 python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt "$out/dense.npz" --rice-energy
+python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt "$out/equilibrium.npz" --rice-equilibrium
 $env:GEOPHIRES_SBT_SOLVER='sparse'
 python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt "$out/sparse.npz" --compare "$out/dense.npz" --rice-energy --matrix-stats
 $env:GEOPHIRES_SBT_SOLVER='auto'
@@ -122,6 +123,7 @@ python -m pip install -e . pytest psutil
 export MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 CI=true
 out="$(mktemp -d)"
 GEOPHIRES_SBT_SOLVER=dense python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt "$out/dense.npz" --rice-energy
+GEOPHIRES_SBT_SOLVER=dense python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt "$out/equilibrium.npz" --rice-equilibrium
 GEOPHIRES_SBT_SOLVER=sparse python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt "$out/sparse.npz" --compare "$out/dense.npz" --rice-energy --matrix-stats
 export GEOPHIRES_SBT_SOLVER=auto
 python -m geophires_x "$PWD/benchmarks/rice_sbt.txt" "$out/rice.out"
@@ -151,6 +153,6 @@ if __name__ == '__main__':
     print(result.output_file_path)
 ```
 
-To time the baseline with the same interpreter, create a second checkout with `git worktree add --detach ../sbt-baseline 5dd5ce30`. Set `$env:PYTHONPATH=(Resolve-Path ../sbt-baseline/src).Path` in PowerShell or `export PYTHONPATH="$(cd ../sbt-baseline/src && pwd)"` in a POSIX shell, then rerun the same `sbt_times.py` command. Use `54e22884` for the corrected dense reference. Record machine and libraries with `python -c "import platform, numpy, scipy; from threadpoolctl import threadpool_info; print(platform.platform(), platform.python_version(), numpy.__version__, scipy.__version__, threadpool_info())"`.
+To time the baseline with the same interpreter, create a second checkout with `git worktree add --detach ../sbt-baseline 5dd5ce30`. Set `$env:PYTHONPATH=(Resolve-Path ../sbt-baseline/src).Path` in PowerShell or `export PYTHONPATH="$(cd ../sbt-baseline/src && pwd)"` in a POSIX shell, then rerun the same `sbt_times.py` command. Use `54e22884` for the corrected dense reference. With the source at `8803ac02`, the same `--rice-equilibrium` command prints both historical year-30 outlets and fails the 22 ?C assertion as expected. Record machine and libraries with `python -c "import platform, numpy, scipy; from threadpoolctl import threadpool_info; print(platform.platform(), platform.python_version(), numpy.__version__, scipy.__version__, threadpool_info())"`.
 
 Water-property evaluations and long pulse histories remain candidates for profiling. JIT compilation or GPU kernels would warrant experiments only where profiles show sufficient compute time relative to compilation and transfers. Surrogates, time-grid changes and inverse-Laplace substitutions would require new accuracy and physical validation against the corrected dense trajectories.

@@ -4,6 +4,7 @@ import argparse
 import time
 from contextlib import ExitStack
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import numpy as np
@@ -67,6 +68,28 @@ def capture(path, matrix_stats=False):
     }
 
 
+def rice_equilibrium(deck):
+    """Exercise the full 12-lateral module through its native temperature history."""
+    trajectories = {}
+    with TemporaryDirectory() as temporary:
+        for name, diameter in [('unequal', 0.156), ('equal', 0.3048)]:
+            path = Path(temporary) / f'{name}.txt'
+            path.write_text(
+                deck.read_text() + f'\nGradient 1, 0\nInjection Temperature, 22\n'
+                f'Nonvertical Wellbore Diameter, {diameter}\n'
+            )
+            model = Model(False, path)
+            model.read_parameters()
+            model.reserv.Calculate(model)
+            temperatures = model.reserv.NonLinearTime_temperature.value[:, 1]
+            print(
+                f'{name} diameters: min {min(temperatures):.9f}, max {max(temperatures):.9f}, '
+                f'year 30 {temperatures[-1]:.9f} C'
+            )
+            trajectories[name] = temperatures
+    return trajectories
+
+
 def check_rice_energy(data):
     """Independent module control-volume budget on the specified Rice geometry (theta=1)."""
     from geophires_x.SBTReservoir import generate_wireframe_model_EAVOR
@@ -103,7 +126,14 @@ if __name__ == '__main__':
     parser.add_argument('--compare', type=Path)
     parser.add_argument('--rice-energy', action='store_true')
     parser.add_argument('--matrix-stats', action='store_true')
+    parser.add_argument('--rice-equilibrium', action='store_true')
     args = parser.parse_args()
+    if args.rice_equilibrium:
+        data = rice_equilibrium(args.deck.resolve())
+        np.savez(args.destination, **data)
+        for values in data.values():
+            np.testing.assert_allclose(values, 22, atol=1e-6, rtol=0)
+        raise SystemExit(0)
     data = capture(args.deck.resolve(), args.matrix_stats)
     np.savez(args.destination, **data)
     if args.rice_energy:

@@ -1773,6 +1773,22 @@ class SBTReservoir(CylindricalReservoir):
         distributiony = np.delete(distributiony, interconnections, axis=0)
         distributionz = np.delete(distributionz, interconnections, axis=0)
 
+        quadrature_weights = np.ones(M + 1)
+        quadrature_weights[[0, -1]] = 0.5
+        # Neighbour rank is the outer index in the finite line-source pulse table.
+        # Compute only the distance rows that this trajectory can actually reference.
+        max_rank = int(max(lastneighbourtoconsider))
+        source_by_rank = SortedIndices[:, 1:max_rank + 1].T.ravel()
+
+        def segment_distance(receiver, source):
+            return np.sqrt((midpointsx[receiver, None] - distributionx[source])**2
+                           + (midpointsy[receiver, None] - distributiony[source])**2
+                           + (midpointsz[receiver, None] - distributionz[source])**2)
+
+        segment_distances = None
+        if source_by_rank.size * (M + 1) * Deltaz.itemsize <= 8 * 1024**2:
+            segment_distances = segment_distance(np.arange(source_by_rank.size) % N, source_by_rank)
+
         # Initialize SBT algorithm linear system of equation matrices
         method = solver_method()
         heat_coefficient = -4 / np.pi / Dvector**2 / model.surfaceplant.rho_fluid.value / model.surfaceplant.cp_fluid.value
@@ -1922,12 +1938,10 @@ class SBTReservoir(CylindricalReservoir):
                 SMatrixRelevant = SMatrixSorted[:, 1 : int(lastneighbourtoconsider[i] + 1)]
                 SoverLRelevant = SoverLSorted[:, 1 : int(lastneighbourtoconsider[i]) + 1]
                 SortedIndicesRelevant = SortedIndices[:, 1 : int(lastneighbourtoconsider[i]) + 1]
-                maxtimeindexmatrix = alpha_m * np.ones((N * int(lastneighbourtoconsider[i]), 1)) * (times[i] - times[1:i]) / (SMatrixRelevant.ravel().reshape(-1,1) * np.ones((1,i-1)))**2
-
-                allindices = np.arange(N * int(lastneighbourtoconsider[i]) * (i - 1))
-                pipeheatcomesfrom = np.matmul(SortedIndicesRelevant.T.ravel().reshape(len(SortedIndicesRelevant.ravel()),1), np.ones((1,i - 1)))
-                pipeheatgoesto = np.arange(N).reshape(N,1) * np.ones((1, int(lastneighbourtoconsider[i])))
-                pipeheatgoesto = pipeheatgoesto.transpose().ravel().reshape(len(pipeheatgoesto.ravel()),1) * np.ones((1, i - 1))
+                pair_count = SortedIndicesRelevant.size
+                maxtimeindexmatrix = (alpha_m * (times[i] - times[1:i]) /
+                                      SMatrixRelevant.reshape(-1, 1)**2)
+                allindices = np.arange(pair_count * (i - 1))
                 # Delete everything smaller than LimitNPSpacingTime
                 indicestoneglect = np.where((maxtimeindexmatrix.transpose()).ravel() < LimitNPSpacingTime)[0]
 
@@ -1946,6 +1960,10 @@ class SBTReservoir(CylindricalReservoir):
                 remainingindices=np.delete(remainingindices,indicestotakeforpsSoverL)
 
                 NPOP = np.zeros((N * int(lastneighbourtoconsider[i]), i - 1))
+
+                if len(indicestotakeforpsFoS) or len(overallindicestotakeforpsSoverL):
+                    pipeheatcomesfrom = np.broadcast_to(SortedIndicesRelevant.T.reshape(-1, 1),
+                                                        (pair_count, i - 1))
 
                 # Use point source model when FoS is very large
                 if len(indicestotakeforpsFoS) > 0:
@@ -1975,21 +1993,15 @@ class SBTReservoir(CylindricalReservoir):
 
                 # Use finite line source model for remaining pipe segments
                 if len(remainingindices) > 0:
-                    deltatlinear1 = np.ones((N * int(lastneighbourtoconsider[i]), 1)) * (times[i] - times[1:i])
-                    deltatlinear1 = (deltatlinear1.transpose()).ravel()[remainingindices]
-                    deltatlinear2 = np.ones((N * int(lastneighbourtoconsider[i]), 1)) * (times[i] - times[0:i-1])
-                    deltatlinear2 = (deltatlinear2.transpose()).ravel()[remainingindices]
-                    deltazlinear = (pipeheatcomesfrom.T).ravel()[remainingindices]
-                    midpointstuff = (pipeheatgoesto.transpose()).ravel()[remainingindices]
-                    rultimate = np.sqrt(np.square((midpointsx[midpointstuff.astype(int)].reshape(len(midpointsx[midpointstuff.astype(int)]),1)*( np.ones((1, M + 1))) - distributionx[deltazlinear.astype(int),:])) +
-                                     np.square((midpointsy[midpointstuff.astype(int)].reshape(len(midpointsy[midpointstuff.astype(int)]),1)*( np.ones((1, M + 1))) - distributiony[deltazlinear.astype(int),:])) +
-                                     np.square((midpointsz[midpointstuff.astype(int)].reshape(len(midpointsz[midpointstuff.astype(int)]),1)*( np.ones((1, M + 1))) - distributionz[deltazlinear.astype(int),:])))
-                    NPOPfls = Deltaz[deltazlinear.astype(int)].reshape(len(Deltaz[deltazlinear.astype(int)]),1).T / M * np.sum((-erf(rultimate / np.sqrt(4 * alpha_m * np.ravel(deltatlinear2).reshape(len(np.ravel(deltatlinear2)),1)*np.ones((1, M + 1)))) + erf(rultimate / np.sqrt(4 * alpha_m * np.ravel(deltatlinear1).reshape(len(np.ravel(deltatlinear1)),1)*np.ones((1, M + 1))))) / (4 * np.pi * self.krock.value * rultimate) *  np.matmul((np.ones((len(remainingindices),1))),(np.concatenate((np.array([1/2]),np.ones(M - 1),np.array([1/2])))).reshape(-1,1).T), axis=1)
-                    NPOPfls = NPOPfls.T
-                    dimensions = NPOP.shape
-                    NPOP=NPOP.T.ravel()
-                    NPOP[remainingindices.reshape((len(remainingindices),1))] = NPOPfls
-                    NPOP = NPOP.reshape((dimensions[1],dimensions[0])).T
+                    lag, pair = np.divmod(remainingindices, pair_count)
+                    source = source_by_rank[pair]
+                    distance = (segment_distances[pair] if segment_distances is not None
+                                else segment_distance(pair % N, source))
+                    earlier = np.sqrt(4 * alpha_m * (times[i] - times[lag]))[:, None]
+                    later = np.sqrt(4 * alpha_m * (times[i] - times[lag + 1]))[:, None]
+                    influence = (-erf(distance / earlier) + erf(distance / later)) / (
+                        4 * np.pi * self.krock.value * distance)
+                    NPOP[pair, lag] = Deltaz[source] / M * np.sum(influence * quadrature_weights, axis=1)
 
             # Put everything together and calculate BB (= impact of all previous heat pulses from old neighbouring elements on current element at current time)
                 neighbours = SortedIndicesRelevant.shape[1]
