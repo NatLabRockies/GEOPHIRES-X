@@ -1,12 +1,23 @@
 import sys
 
 from mpmath import mp, exp, invertlaplace, sqrt, tanh, workdps
+from mpmath.calculus.inverselaplace import Stehfest
 import numpy as np
 
 import geophires_x.Model as Model
 from .Parameter import intParameter
 from .Reservoir import Reservoir
 from .Units import Units
+
+
+class _TrajectoryStehfest(Stehfest):
+    """mpmath's original inversion with trajectory-local coefficient reuse."""
+    def _coeff(self):
+        key = self.degree, self.ctx.prec
+        if getattr(self, "_weight_key", None) != key:
+            self._weights = super()._coeff()
+            self._weight_key = key
+        return self._weights
 
 
 class MPFReservoir(Reservoir):
@@ -121,8 +132,9 @@ class MPFReservoir(Reservoir):
             # Use the workdps context manager for a robust, thread-safe solution.
             # It temporarily sets mp.dps for this block and restores it automatically.
             with workdps(precision):
+                rule = _TrajectoryStehfest(mp)
                 twnd_list = [
-                    float(invertlaplace(fp, td[t], method='stehfest'))
+                    float(invertlaplace(fp, td[t], method=lambda ctx: rule))
                     for t in range(1, len(model.reserv.timevector.value))
                 ]
 
