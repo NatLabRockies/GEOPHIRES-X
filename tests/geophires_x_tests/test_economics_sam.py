@@ -12,7 +12,7 @@ import numpy_financial as npf
 import pandas as pd
 from pint.facets.plain import PlainQuantity
 
-from geophires_x.OptionList import PlantType
+from geophires_x.OptionList import EndUseOptions, PlantType
 from geophires_x.Parameter import listParameter
 
 from base_test_case import BaseTestCase
@@ -318,10 +318,14 @@ class EconomicsSamTestCase(BaseTestCase):
             PlantType.DOUBLE_FLASH,
             PlantType.ABSORPTION_CHILLER,
             PlantType.INDUSTRIAL,
+            PlantType.HEAT_PUMP,
+            PlantType.DISTRICT_HEATING,
         ]
 
         for plant_type in supported_plant_types:
             m.surfaceplant.plant_type.value = plant_type
+            if plant_type in (PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING):
+                m.surfaceplant.enduse_option.value = EndUseOptions.HEAT
 
             validate_read_parameters(m)  # should not raise an exception
 

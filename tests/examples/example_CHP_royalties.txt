@@ -1,0 +1,22 @@
+# Combined heat and power with a royalty on electricity and delivered heat.
+Economic Model, 5
+End-Use Option, 31
+Power Plant Type, 1
+Reservoir Model, 4
+Reservoir Depth, 3
+Gradient 1, 56
+Drawdown Parameter, 0.002
+Injection Temperature, 50
+Plant Lifetime, 20
+Construction Years, 2
+Construction CAPEX Schedule, 0.5, 0.5
+Starting Electricity Sale Price, 0.10
+Ending Electricity Sale Price, 0.10
+Starting Heat Sale Price, 0.05
+Ending Heat Sale Price, 0.05
+
+Royalty Revenue Basis, 4
+Royalty Rate, 0.04
+Royalty Supplemental Payments, 0.5, 0, 0.1
+Royalty Holder Discount Rate, 0.05
+Print Output to Console, 0

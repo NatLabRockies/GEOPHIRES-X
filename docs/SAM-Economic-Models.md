@@ -23,7 +23,7 @@ The following table describes how GEOPHIRES parameters are transformed into SAM 
 | `Total CAPEX`                                                                                                                                   | Installation Costs                                     | `Total Installed Cost`                                                                                       | `Singleowner`                     | `total_installed_cost`                                       | `Total CAPEX` = `Overnight Capital Cost` + `Inflation costs during construction` + `Interest during construction` - `Other Incentives` - `One-time Grants Etc`                                                                                                                                                                                              |
 | `Total O&M Cost`, `Inflation Rate`                                                                                                              | Operating Costs                                        | `Fixed operating cost`, `Escalation rate` set to `Inflation Rate` × -1                                       | `Singleowner`                     | `om_fixed`, `om_fixed_escal`                                 | .. N/A                                                                                                                                                                                                                                                                                                                                                      |
 | `Royalty Supplemental Payments`                                                                                                                 | Operating Costs                                        | `Fixed operating cost` schedule                                                                              | `Singleowner`                     | `om_fixed`                                                   | Royalty supplemental payments during the operational phase are added to the fixed operating cost according to the schedule.                                                                                                                                                   |
-| `Royalty Rate`, `Royalty Rate Escalation`, `Royalty Rate Escalation Start Year`, `Royalty Rate Maximum`; `Royalty Rate Schedule`                | Operating Costs                                        | `Variable operating cost`                                                                                    | `Singleowner`                     | `om_production`                                              | The royalty is modeled as a tax-deductible variable operating expense. GEOPHIRES uses the provided schedule, or calculates a schedule of $/MWh values based on the PPA price and Royalty Rate for each year, with optional escalation, escalation start year, and cap (maximum). This ensures the total annual expense in SAM accurately matches the royalty payment due on gross revenue. |
+| `Royalty Revenue Basis`, `Royalty Rate`, `Royalty Rate Escalation`, `Royalty Rate Escalation Start Year`, `Royalty Rate Maximum`; `Royalty Rate Schedule`                | Operating Costs                                        | `Variable operating cost`                                                                                    | `Singleowner`                     | `om_production`, `om_fixed`                                 | The royalty is modeled as a tax-deductible variable operating expense. GEOPHIRES uses the provided schedule, or calculates a schedule of $/MWh values based on the PPA price and Royalty Rate for each year, with optional escalation, escalation start year, and cap (maximum). GEOPHIRES adds eligible heat and cooling royalties to the annual fixed O&M schedule. |
 | `Plant Lifetime`                                                                                                                                | Financial Parameters → Analysis Parameters             | `Analysis period`                                                                                            | `CustomGeneration`, `Singleowner` | `CustomGeneration.analysis_period` | Also used as `Singleowner.term_tenor` when `Debt Tenor` is not provided.                                                                                                                                                                                                                                                                                                                                                      |
 | `Inflation Rate`                                                                                                                                | Financial Parameters → Analysis Parameters             | `Inflation rate`                                                                                             | `Utilityrate5`                    | `inflation_rate`                                             | .. N/A                                                                                                                                                                                                                                                                                                                                                      |
 | `Discount Rate`                                                                                                                                 | Financial Parameters → Analysis Parameters             | `Real discount rate`                                                                                         | `Singleowner`                     | `real_discount_rate`                                         | .. N/A                                                                                                                                                                                                                                                                                                                                                      |
@@ -57,8 +57,7 @@ The following table describes how GEOPHIRES parameters are transformed into SAM 
 
 ### Limitations
 
-1. The following power plant types/surface applications are not supported: Heat Pump, District Heating, and Reservoir Thermal Energy Storage (SUTRA). Subcritical ORC, Supercritical ORC, Single Flash, Double Flash, Industrial heat, and Absorption Chiller power plant types are supported.
-2. Add-ons with electricity and heat are not currently supported. (Add-ons CAPEX, OPEX, and profit are supported.)
+1. Add-ons with electricity and heat are not currently supported. (Add-ons CAPEX, OPEX, and profit are supported.)
 
 ## Multiple Construction Years
 
@@ -93,44 +92,38 @@ Add-ons with electricity and heat are not currently supported, but may be suppor
 
 ## Royalties
 
-SAM Economic Models can model royalty agreements where compensation is paid to a third party (the "royalty holder").
-GEOPHIRES supports two complementary mechanisms for these agreements: **production-based royalties**
-(a percentage of the project's gross revenue)
-and **supplemental royalty payments** (a scheduled fixed cash flow, such as option payments or land leases).
+A production royalty pays the holder a fraction of selected energy sales. A supplemental payment is a fixed dollar amount owed on its scheduled date. The two payments add together.
 
-From the perspective of the project developer (Single Owner), these payments are modeled as tax-deductible expenses to ensure accurate after-tax metrics (NPV, IRR, etc.).
-The two mechanisms are mapped to SAM differently:
+### Choose the sales covered by the agreement
 
-1. **Production-based royalties**: GEOPHIRES translates the percentage rate into a year-by-year schedule for SAM's Variable operating cost (`om_production`) input, calculated against the PPA price to accurately reflect a cut of the gross revenue.
-    1. [Production-based royalties example web interface link](https://gtp.scientificwebservices.com/geophires/?geophires-example-id=example_SAM-single-owner-PPA-4)
-1. **Supplemental payments**: These are split between the construction and operational phases. Payments made during construction are capitalized into the project's basis (added to the total installed cost and debt-financed), while payments during the operational phase are treated as fixed O&M expenses (`om_fixed`).
-    1. [Supplemental royalty payments example web interface link](https://gtp.scientificwebservices.com/geophires/?geophires-example-id=example_SAM-single-owner-PPA-4b) (also includes production-based royalties specified as a schedule)
+| Royalty Revenue Basis | Eligible sales |
+|---|---|
+| 1 (Electricity, default) | Electricity sold under the PPA, including the electricity portion of CHP. |
+| 2 (Heat) | Delivered heat valued at the heat sale tariff. |
+| 3 (Cooling) | Delivered cooling valued at the cooling sale tariff. |
+| 4 (All energy sales) | Each final energy product sold. CHP includes electricity and heat. An absorption chiller delivers cooling and consumes heat internally. |
 
-Input Parameters:
+GEOPHIRES input files accept the number or label. Omit the selector to reproduce an existing electricity royalty. Each selected product uses the same royalty rate schedule. The calculation excludes production tax credits, carbon credits, grants and other non-energy income. If a selected product has no sales in a year, its royalty is zero.
 
-1. `Royalty Rate` (production-based royalties): The percentage of the project's gross annual revenue paid to the royalty holder. It can be optionally
-   escalated by providing `Royalty Rate Escalation` and capped with `Royalty Rate Maximum`, starting at
-   `Royalty Rate Escalation Start Year`.
-    1. Alternatively, you can provide `Royalty Rate Schedule` to explicitly define the rates over time using the scheduling syntax (see below), beginning at Year 1 (beginning of operations).
-1. `Royalty Supplemental Payments`: A scheduled cash flow of absolute payments (in M$) made to the royalty holder. This is useful for modeling option payments, land leases, or minimum fixed royalties.
-    1. Scheduling Syntax: Schedules are defined using a `<value> * <years>` duration format. If a duration is omitted, that value becomes the terminal value and repeats for the remainder of the project.
-    1. Example:` 1.0 * 3, 0.1 `results in \$1M/year for the first 3 years, dropping to $100k/year for all remaining years.
-    1. Note: The `Royalty Supplemental Payments` schedule begins at the first year of construction (unlike `Royalty Rate Schedule`) . If you wish to defer payments until operations begin, pad the front of your schedule with zeros (e.g., `0.0 * 2, 0.5` for a 2-year construction period).
-1. `Royalty Holder Discount Rate` (optional): The discount rate used to calculate the Net Present Value (NPV) of the
-   royalty holder's income stream. This is separate from the project's main discount rate to reflect the different risk
-   profiles of the two parties.
+For example, a CHP project sells $10 million of electricity and $5 million of heat in one year. At a 4% rate, the electricity election pays $400,000, the heat election pays $200,000, and the all-energy election pays $600,000. The [CHP royalty example](../tests/examples/example_CHP_royalties.txt) illustrates the all-energy election with a construction payment and annual operating payments. Its [case report](../tests/examples/example_CHP_royalties.out) prints the dollar streams separately.
 
-Output Parameters:
+### Set the payment dates
 
-1. **Cash Flow**:
-    1. The production-based royalty rate schedule is displayed in the `Royalty rate (%)` line item, and its corresponding dollar expense is included in `O&M production-based expense ($)`.
-    1. Operational supplemental payments are rolled into the `O&M fixed expense ($)` line item. Pre-revenue supplemental payments are capitalized into the project's `Installed cost ($)`.
-1. `Average Annual Royalty Cost`: The developer's average annual royalty expense over the project's lifetime after
-   construction is complete (Year 1). The same value is also output as `Royalty Holder Average Annual Revenue`.
-1. `Royalty Holder Total Revenue`: The total gross (pre-tax), undiscounted royalty income over the project's lifetime.
-1. `Royalty Holder NPV`: The pre-tax Net Present Value of the royalty holder's income stream, calculated using the
-   `Royalty Holder Discount Rate`. This is a pre-tax value because the model does not account for the royalty holder's
-   specific tax liabilities.
+- Enter a fraction in `Royalty Rate` (for example, `0.04` for 4%). The existing escalation, escalation start year and maximum apply to each selected product.
+- Alternatively, use `Royalty Rate Schedule, 0.025 * 5, 0.05 * 5, 0.075` for 2.5% over operating years 1 through 5, 5% over years 6 through 10 and 7.5% thereafter. Specify either the rate or the explicit schedule.
+- `Royalty Supplemental Payments` is expressed in millions of dollars and starts in the **first construction year**. With two construction years, `0.5, 0, 0.1` pays $500,000 during the first year, zero during the second and $100,000 each operating year. The last schedule value repeats. Each supplemental payment is additional to any royalty on sales.
+
+The [electricity rate example](../tests/examples/example_SAM-single-owner-PPA-4.txt) demonstrates escalation and a cap. The [scheduled electricity example](../tests/examples/example_SAM-single-owner-PPA-4b.txt) combines stepped rates and fixed payments. Its holder receipts total $60.50 million with a $31.15 million NPV.
+
+### Developer and holder results
+
+Model 5 passes electricity royalties to SAM through its existing production-based O&M input. GEOPHIRES calculates heat and cooling royalties from annual deliveries and the sale tariff before credits and passes the resulting dollars through annual fixed O&M. The heat or cooling royalty row in the SAM cash-flow report shows the portion already included in fixed O&M. SAM capitalizes construction supplemental payments and treats operating supplemental payments as fixed O&M. CHP levelized costs retain the model's existing allocation between heat and power.
+
+Fixed Charge Rate uses average operating royalty cost. Standard Levelized Cost discounts each operating year's actual payment. BICYCLE applies its discount and tax conventions to the scheduled payments. The SBT, CLGS and SUTRA economic paths use their own production and cost units. For heat pumps the basis is useful outlet heat. For district heating, `District Heating Royalty Basis` selects geothermal deliveries (1, the default) or all customer heat including auxiliary boiler deliveries (2). This election applies when the royalty covers heat. For storage, only recovered heat delivered to customers earns a royalty.
+
+`Average Annual Royalty Cost` averages operating years. `Royalty Holder Average Annual Revenue` averages the entire construction and operating timeline. `Royalty Holder Total Revenue` sums undiscounted receipts. `Royalty Holder NPV` discounts the same gross, pre-tax receipts using `Royalty Holder Discount Rate` and the project's initial-year discount convention. A holder's purchase price or taxes would require separate cash flows.
+
+The royalty payment profile shows electricity, heat, cooling, supplemental payments and the total in millions of dollars. Year 0 is the first construction year. The profile appears for non-SAM royalties and when a SAM input explicitly sets `Royalty Revenue Basis`. The existing electricity-only SAM examples retain their historic report layout. The CLI JSON output contains the annual payment arrays before case-report formatting.
 
 ## Carbon Credits
 
@@ -157,6 +150,7 @@ SAM Economic Models support a variety of geothermal end-use options and surface 
 * **Direct-Use Heat**
 * **Cogeneration** (Combined Heat and Power; CHP)
 * **Cooling** (Absorption Chiller)
+* **Heat pumps, district heating and SUTRA reservoir thermal energy storage**
 
 For detailed information on how these different configurations are modeled financially, including cash flow reporting adjustments, CHP cost allocation methodologies, and configuration-specific examples, see the [SAM Economic Models: End Uses and Surface Applications documentation](SAM-EM_End-Uses-and-Surface-Applications.html).
 

@@ -86,6 +86,12 @@ class SurfacePlantSUTRA(SurfacePlant):
             CurrentUnits=EnergyFrequencyUnit.GWhPERYEAR
         )
 
+        self.AnnualRecoveredHeatDelivered = OutputParameter(
+            Name="Annual Recovered Heat Delivered", UnitType=Units.ENERGYFREQUENCY,
+            PreferredUnits=EnergyFrequencyUnit.GWhPERYEAR, CurrentUnits=EnergyFrequencyUnit.GWhPERYEAR,
+        )
+        self.OutputParameterDict[self.AnnualRecoveredHeatDelivered.Name] = self.AnnualRecoveredHeatDelivered
+
         self.AnnualAuxiliaryHeatProduced = self.OutputParameterDict[self.AnnualAuxiliaryHeatProduced.Name] = OutputParameter(
             Name="Annual Auxiliary Heat Produced",
             UnitType=Units.ENERGYFREQUENCY,
@@ -173,37 +179,48 @@ class SurfacePlantSUTRA(SurfacePlant):
         """
         model.logger.info(f"Init {self.__class__.__name__}: {self.__init__.__name__}")
 
-        # calculate and instantaneous heat injected, geothermal heat supplied, auxiliary heating required and total heat produced
-        TimeVector = np.append(model.reserv.TimeProfile.value[0:-1:2],model.reserv.TimeProfile.value[-1])
-        self.SUTRATimeStep.value = TimeVector[-1]/len(TimeVector)
-        TargetHeat = np.append(model.reserv.TargetHeat.value[0:-1:2],model.reserv.TargetHeat.value[-1])
-        SimulatedHeat = np.append(model.reserv.SimulatedHeat.value[0:-1:2],model.reserv.SimulatedHeat.value[-1])
-        AuxiliaryHeat = TargetHeat-SimulatedHeat
-        AuxiliaryHeat[AuxiliaryHeat<0] = 0 #set negative values to 0
-        SimulatedHeatInjected = np.copy(SimulatedHeat)
-        SimulatedHeatInjected[SimulatedHeatInjected>0] = 0
-        SimulatedHeatProduced = np.copy(SimulatedHeat)
-        SimulatedHeatProduced[SimulatedHeatProduced < 0] = 0
-        self.HeatInjected.value = SimulatedHeatInjected/(self.SUTRATimeStep.value)/1e3
-        self.HeatProduced.value = SimulatedHeatProduced/(self.SUTRATimeStep.value)/1e3
-        self.AuxiliaryHeatProduced.value = AuxiliaryHeat/(self.SUTRATimeStep.value)/1e3
-        self.TotalHeatProduced.value = SimulatedHeatProduced/(self.SUTRATimeStep.value)/1e3 + AuxiliaryHeat/(self.SUTRATimeStep.value)/1e3
+        # Each pair of SUTRA records gives one interval's start/end times and its
+        # energy in kWh. The final end record is a boundary, not another delivery.
+        hours = np.append(model.reserv.TimeProfile.value[::2], model.reserv.TimeProfile.value[-1])
+        duration = np.diff(hours)
+        if np.any(duration <= 0) or not np.allclose(model.reserv.TimeProfile.value[1::2], hours[1:]):
+            raise ValueError("SUTRA heat budget must contain consecutive positive-duration interval pairs.")
+        target = np.maximum(model.reserv.TargetHeat.value[::2], 0.)
+        simulated = model.reserv.SimulatedHeat.value[::2]
+        charged = np.minimum(simulated, 0.)
+        recovered = np.maximum(simulated, 0.)
+        delivered = np.minimum(target, recovered)
+        auxiliary = target - delivered
+        self.SUTRATimeStep.value = np.mean(duration)
 
-        # calculate annual heat injected, geothermal heat supplied, total heat supplied, backup heating required and pumping electricity
-        self.AnnualHeatInjected.value = np.zeros(round(TimeVector[-1]/8766))
-        self.AnnualHeatProduced.value = np.zeros(round(TimeVector[-1] / 8766))
-        self.AnnualAuxiliaryHeatProduced.value = np.zeros(round(TimeVector[-1] / 8766))
-        self.AnnualTotalHeatProduced.value = np.zeros(round(TimeVector[-1] / 8766))
-        self.PumpingkWh.value = np.zeros(round(TimeVector[-1] / 8766))
-        for i in range(round(TimeVector[-1]/8766)):
-            self.AnnualHeatInjected.value[i] = sum(self.HeatInjected.value[0+i*730:(i+1)*730])*self.SUTRATimeStep.value/1000
-            self.AnnualHeatProduced.value[i] = sum(self.HeatProduced.value[0+i*730:(i+1)*730])*self.SUTRATimeStep.value/1000
-            self.AnnualAuxiliaryHeatProduced.value[i] = sum(self.AuxiliaryHeatProduced.value[0+i*730:(i+1)*730])*self.SUTRATimeStep.value/1000
-            self.AnnualTotalHeatProduced.value[i] = sum(self.TotalHeatProduced.value[0+i*730:(i+1)*730])*self.SUTRATimeStep.value/1000
-            self.PumpingkWh.value[i] = sum(model.wellbores.PumpingPower.value[0+i*730:(i+1)*730])*self.SUTRATimeStep.value
+        def thermal_power_mw(energy):
+            power = energy / duration / 1000
+            return np.append(power, power[-1])
 
-        # calculate maximum auxiliary boiler demand
-        self.max_peaking_boiler_demand.value = max(self.AnnualAuxiliaryHeatProduced.value)
+        self.HeatInjected.value = thermal_power_mw(charged)
+        self.HeatProduced.value = thermal_power_mw(recovered)
+        self.AuxiliaryHeatProduced.value = thermal_power_mw(auxiliary)
+        self.TotalHeatProduced.value = thermal_power_mw(target)
+        self.max_peaking_boiler_demand.value = np.max(self.AuxiliaryHeatProduced.value)
+
+        elapsed = hours - hours[0]
+        years = round(elapsed[-1] / 8766)
+        if years < 1:
+            raise ValueError("SUTRA heat budget must span at least one operating year.")
+        year_hours = 8760 if np.isclose(elapsed[-1], 8760 * years) else 8766
+        boundaries = np.append(np.arange(years) * year_hours, elapsed[-1])
+
+        def annual_energy(energy):
+            # A timestep crossing a year boundary contributes in proportion to elapsed time.
+            cumulative = np.concatenate(([0.], np.cumsum(energy)))
+            return np.diff(np.interp(boundaries, elapsed, cumulative))
+
+        self.AnnualHeatInjected.value = annual_energy(charged) / 1e6
+        self.AnnualHeatProduced.value = annual_energy(recovered) / 1e6
+        self.AnnualRecoveredHeatDelivered.value = annual_energy(delivered) / 1e6
+        self.AnnualAuxiliaryHeatProduced.value = annual_energy(auxiliary) / 1e6
+        self.AnnualTotalHeatProduced.value = annual_energy(target) / 1e6
+        self.PumpingkWh.value = annual_energy(model.wellbores.PumpingPower.value[:-1] * duration)
 
         self._calculate_derived_outputs(model)
         model.logger.info(f"complete {self.__class__.__name__}: {self.__init__.__name__}")

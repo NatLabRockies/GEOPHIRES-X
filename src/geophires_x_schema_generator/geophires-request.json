@@ -1748,8 +1748,60 @@
       "minimum": 0.0,
       "maximum": 1.0
     },
+    "Royalty Revenue Basis": {
+      "description": "Energy sales subject to the production royalty, valued at the sale tariff before production tax credits. 1: Electricity; 2: Heat; 3: Cooling; 4: All energy sales",
+      "type": "integer",
+      "units": null,
+      "category": "Economics",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 4,
+      "enum_values": [
+        {
+          "name": "ELECTRICITY",
+          "value": "Electricity",
+          "int_value": 1
+        },
+        {
+          "name": "HEAT",
+          "value": "Heat",
+          "int_value": 2
+        },
+        {
+          "name": "COOLING",
+          "value": "Cooling",
+          "int_value": 3
+        },
+        {
+          "name": "ALL",
+          "value": "All energy sales",
+          "int_value": 4
+        }
+      ]
+    },
+    "District Heating Royalty Basis": {
+      "description": "District heating sales covered when the production royalty includes heat. 1 = Geothermal heat (default). 2 = All customer heat, including auxiliary boiler deliveries.",
+      "type": "integer",
+      "units": null,
+      "category": "Economics",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 2,
+      "enum_values": [
+        {
+          "name": "GEOTHERMAL",
+          "value": "Geothermal heat",
+          "int_value": 1
+        },
+        {
+          "name": "ALL_CUSTOMER_HEAT",
+          "value": "All customer heat",
+          "int_value": 2
+        }
+      ]
+    },
     "Royalty Rate": {
-      "description": "The fraction of the project's gross annual revenue paid to the royalty holder. This is modeled as a variable production-based operating expense, reducing the developer's taxable income. It is calculated in addition to any scheduled Royalty Supplemental Payments. Note: Providing both Royalty Rate and Royalty Rate Schedule is invalid and will result in an error.",
+      "description": "The fraction of eligible gross energy sales paid to the royalty holder. This is modeled as a variable production-based operating expense, reducing the developer's taxable income. It is calculated in addition to any scheduled Royalty Supplemental Payments. Note: Providing both Royalty Rate and Royalty Rate Schedule is invalid and will result in an error.",
       "type": "number",
       "units": "",
       "category": "Economics",
@@ -2577,6 +2629,15 @@
       "default": 100.0,
       "minimum": 0.0,
       "maximum": 10000.0
+    },
+    "Storage Charging Heat Price": {
+      "description": "Purchase price per kWh of heat injected into SUTRA storage. Defaults to free charging heat.",
+      "type": "number",
+      "units": "USD/kWh",
+      "category": "Economics",
+      "default": 0.0,
+      "minimum": 0.0,
+      "maximum": 1.8e+30
     },
     "AddOn Nickname": {
       "description": "If using multiple add-ons: either (1) specify this value as an array or (2) use multiple parameters suffixed with a number e.g. 'AddOn Nickname 1', 'AddOn Nickname 2', etc.",

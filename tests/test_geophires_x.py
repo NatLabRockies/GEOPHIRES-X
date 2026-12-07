@@ -1468,18 +1468,20 @@ Print Output to Console, 1"""
         self.assertEqual(0, addon_cash_flow[0])
         self.assertTrue(all(it == addon_profit_MUSD * 1e6 for it in addon_cash_flow[1:]))
 
-    def test_royalty_rate_not_supported_for_non_sam_economic_models(self):
-        with self.assertRaises(RuntimeError) as re:
-            GeophiresXClient().get_geophires_result(
-                ImmutableGeophiresInputParameters(
-                    from_file_path=self._get_test_file_path('examples/Fervo_Project_Cape-3.txt'),
-                    params={
-                        'Royalty Rate': 0.1,
-                    },
-                )
+    def test_royalty_rate_for_non_sam_economic_models(self):
+        result = GeophiresXClient().get_geophires_result(
+            ImmutableGeophiresInputParameters(
+                from_file_path=self._get_test_file_path('examples/Fervo_Project_Cape-3.txt'),
+                params={'Royalty Rate': 0.1},
             )
-
-        self.assertIn('Royalty Rate is only supported for SAM Economic Models', str(re.exception))
+        )
+        profile = result.result['ROYALTY PAYMENT PROFILE']
+        receipts = sum(row[-1] for row in profile[1:])
+        self.assertGreater(receipts, 0.0)
+        self.assertAlmostEqual(
+            receipts, result.result['EXTENDED ECONOMICS']['Royalty Holder Total Revenue']['value'], places=2
+        )
+        self.assertIn('ROYALTY PAYMENT PROFILE', result.as_csv())
 
     def test_royalty_rate_with_multiple_construction_years(self):
         royalty_rate_example_stem = 'examples/example_SAM-single-owner-PPA-4'  # Royalty rate example

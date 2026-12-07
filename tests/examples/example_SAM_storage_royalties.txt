@@ -1,0 +1,23 @@
+# SUTRA storage charges for injected heat. Only recovered heat earns royalties.
+Reservoir Model, 7
+Power Plant Type, 8
+SUTRA Annual Heat File Name, Examples/annual_heat.csv
+SUTRA Heat Budget File Name, Examples/heat_budget.csv
+SUTRA Balance and Storage Well Output File Name, Examples/balance_and_storage_well_output.csv
+Number of Production Wells, 1
+Number of Injection Wells, 1
+Reservoir Depth, 0.6
+Reservoir Impedance, 0.2
+Plant Lifetime, 30
+Storage Charging Heat Price, 0.015
+End-Use Option, 2
+Economic Model, 5
+Construction Years, 2
+Construction CAPEX Schedule, 0.6, 0.4
+Royalty Revenue Basis, Heat
+Royalty Rate Schedule, 0.04 * 10, 0.05
+Royalty Supplemental Payments, 0.1, 0, 0.02
+Starting Heat Sale Price, 0.05
+Ending Heat Sale Price, 0.05
+Royalty Holder Discount Rate, 0.05
+Print Output to Console, 0
