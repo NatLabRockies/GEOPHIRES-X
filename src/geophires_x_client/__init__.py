@@ -18,6 +18,8 @@ from .geophires_x_result import GeophiresXResult
 class GeophiresXClient:
     """
     A thread-safe and process-safe client for running GEOPHIRES simulations.
+    To share a cache with spawned workers, create a cache-enabled client in
+    the parent and pass that client to the workers.
     It automatically manages a background process via atexit and provides an
     explicit shutdown() method for advanced use cases like testing.
     """
@@ -40,6 +42,14 @@ class GeophiresXClient:
         if enable_caching and GeophiresXClient._manager is None:
             # Lazy-initialize shared resources if they haven't been already.
             self._initialize_shared_resources()
+
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        if self._enable_caching:
+            # Spawn serializes the client. Workers need the proxies, while the
+            # manager and its shutdown hook belong to the creating process.
+            state.update(_cache=self._cache, _lock=self._lock)
+        return state
 
     @classmethod
     def _initialize_shared_resources(cls):
@@ -95,19 +105,19 @@ class GeophiresXClient:
         """
         is_immutable = isinstance(input_params, ImmutableGeophiresInputParameters)
 
-        if not (self._enable_caching and is_immutable and GeophiresXClient._manager is not None):
+        if not (self._enable_caching and is_immutable and self._cache is not None):
             return self._run_simulation(input_params)
 
-        cache_key = hash(input_params)
+        cache_key = input_params.cache_key()
 
-        with GeophiresXClient._lock:
-            if cache_key in GeophiresXClient._cache:
+        with self._lock:
+            if cache_key in self._cache:
                 # self._logger.debug(f'Cache hit for inputs: {input_params}')
-                return GeophiresXClient._cache[cache_key]
+                return self._cache[cache_key]
 
             # Cache miss
             result = self._run_simulation(input_params)
-            GeophiresXClient._cache[cache_key] = result
+            self._cache[cache_key] = result
             return result
 
     def _run_simulation(self, input_params: GeophiresInputParameters) -> GeophiresXResult:

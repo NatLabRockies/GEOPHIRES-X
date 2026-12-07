@@ -19,7 +19,7 @@ from geophires_x.GeoPHIRESUtils import UpgradeSymbologyOfUnits, render_default, 
 from geophires_x.MatplotlibUtils import plt_subplots
 from geophires_x.OptionList import EndUseOptions, PlantType, EconomicModel, ReservoirModel, FractureShape, \
     ReservoirVolume
-from geophires_x.OutputsUtils import OutputTableItem
+from geophires_x.OutputsUtils import OutputTableItem, heat_allocation_profile
 
 from geophires_x.Parameter import intParameter, strParameter
 
@@ -57,7 +57,8 @@ def print_outputs_rich(
     CAPEX = []
     OPEX = []
     surface_equipment_results = []
-    # addon_results = []
+    combined = model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING
+    has_chiller = combined or model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER
 
     simulation_metadata.append(OutputTableItem('GEOPHIRES Version', geophires_x.__version__))
     simulation_metadata.append(OutputTableItem('Simulation Date', datetime.datetime.now().strftime('%Y-%m-%d')))
@@ -66,6 +67,9 @@ def print_outputs_rich(
         OutputTableItem('Calculation Time', '{0:10.3f}'.format((time.time() - model.tic)) + ' sec'))
 
     summary.append(OutputTableItem('End-Use Option', str(model.surfaceplant.enduse_option.value.value)))
+
+    if combined:
+        summary.append(OutputTableItem('Surface Application', model.surfaceplant.plant_type.value.value))
 
     if model.surfaceplant.enduse_option.value in [EndUseOptions.ELECTRICITY,
                                                   EndUseOptions.COGENERATION_TOPPING_EXTRA_HEAT,
@@ -91,7 +95,7 @@ def print_outputs_rich(
         summary.append(OutputTableItem('Average Annual Peaking Fuel Heat Production', '{0:10.2f}'.format(
             sum(model.surfaceplant.dh_natural_gas_heating.value * 24) / model.surfaceplant.plant_lifetime.value / 1e3),
                                        model.surfaceplant.annual_heating_demand.CurrentUnits.value))
-    if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
+    if has_chiller:
         summary.append(OutputTableItem('Average Cooling Production',
                                        '{0:10.2f}'.format(np.average(model.surfaceplant.cooling_produced.value)),
                                        model.surfaceplant.cooling_produced.CurrentUnits.value))
@@ -100,6 +104,11 @@ def print_outputs_rich(
         summary.append(
             OutputTableItem('Electricity breakeven price', '{0:10.2f}'.format(model.economics.LCOE.value),
                             model.economics.LCOE.CurrentUnits.value))
+    elif combined:
+        for cost, energy in [(model.economics.LCOH, model.surfaceplant.HeatkWhProduced),
+                             (model.economics.LCOC, model.surfaceplant.cooling_kWh_Produced)]:
+            if np.any(energy.value):
+                summary.append(OutputTableItem(cost.display_name, f'{cost.value:10.2f}', cost.CurrentUnits.value))
     elif model.surfaceplant.enduse_option.value in [EndUseOptions.HEAT] and model.surfaceplant.plant_type.value not in [PlantType.ABSORPTION_CHILLER]:
         summary.append(OutputTableItem('Direct-Use heat breakeven price (LCOH)',
                                        '{0:10.2f}'.format(model.economics.LCOH.value),
@@ -468,7 +477,7 @@ def print_outputs_rich(
                                      model.economics.Cstim.CurrentUnits.value))
         CAPEX.append(OutputTableItem('Surface power plant costs', '{0:10.2f}'.format(model.economics.Cplant.value),
                                      model.economics.Cplant.CurrentUnits.value))
-        if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
+        if has_chiller:
             CAPEX.append(
                 OutputTableItem('Absorption Chiller Cost', '{0:10.2f}'.format(model.economics.chillercapex.value),
                                 model.economics.Cplant.CurrentUnits.value))
@@ -529,12 +538,12 @@ def print_outputs_rich(
                             model.economics.Coamplant.CurrentUnits.value))
         OPEX.append(OutputTableItem('Water costs', '{0:10.2f}'.format(model.economics.Coamwater.value),
                                     model.economics.Coamwater.CurrentUnits.value))
-        if model.surfaceplant.plant_type.value in [PlantType.INDUSTRIAL, PlantType.ABSORPTION_CHILLER,
+        if model.surfaceplant.plant_type.value in [PlantType.INDUSTRIAL, PlantType.ABSORPTION_CHILLER, PlantType.HEATING_AND_COOLING,
                                                    PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING]:
             OPEX.append(OutputTableItem('Average Reservoir Pumping Cost',
                                         '{0:10.2f}'.format(model.economics.averageannualpumpingcosts.value),
                                         model.economics.averageannualpumpingcosts.CurrentUnits.value))
-        if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
+        if has_chiller:
             OPEX.append(OutputTableItem('Absorption Chiller O&M Cost',
                                         '{0:10.2f}'.format(model.economics.chilleropex.value),
                                         model.economics.chilleropex.CurrentUnits.value))
@@ -618,7 +627,7 @@ def print_outputs_rich(
         surface_equipment_results.append(OutputTableItem('Average Annual Heat Pump Electricity Use',
                                                          '{0:10.2f}'.format(np.average(model.surfaceplant.heat_pump_electricity_kwh_used.value / 1E6),
                                                                             'GWh/year')))
-    if model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
+    if has_chiller:
         surface_equipment_results.append(OutputTableItem('Maximum Cooling Production', '{0:10.2f}'.format(
             np.max(model.surfaceplant.cooling_produced.value)), model.surfaceplant.cooling_produced.PreferredUnits.value))
         surface_equipment_results.append(OutputTableItem('Average Cooling Production', '{0:10.2f}'.format(
@@ -697,6 +706,12 @@ def print_outputs_rich(
             model.surfaceplant.FirstLawEfficiency.value * 100,
             model.surfaceplant.plant_lifetime.value, model.economics.timestepsperyear.value)
 
+    elif combined:
+        unit, columns = heat_allocation_profile(model, annual=False)
+        for words, values in columns.items():
+            label = ' '.join(words).title()
+            hce[f'{label} ({unit})|:8.4f'] = values
+
     # only direct-use
     elif model.surfaceplant.enduse_option.value == EndUseOptions.HEAT and \
         model.surfaceplant.plant_type.value not in \
@@ -767,6 +782,12 @@ def print_outputs_rich(
         ahce[f'Electricity Provided ({model.surfaceplant.NetkWhProduced.CurrentUnits.value})|:8.1f'] = \
             model.surfaceplant.NetkWhProduced.value / 1E6
 
+    elif combined:
+        unit, columns = heat_allocation_profile(model, annual=True)
+        for words, values in columns.items():
+            label = ' '.join(words).title()
+            ahce[f'{label} ({unit})|:8.4f'] = values
+
     # absorption chiller
     elif model.surfaceplant.plant_type.value == PlantType.ABSORPTION_CHILLER:
         ahce[f'Cooling Provided ({model.surfaceplant.cooling_kWh_Produced.CurrentUnits.value})|:8.1f'] = \
@@ -821,8 +842,9 @@ def print_outputs_rich(
                                  model.economics.timestepsperyear.value) / 1E6
 
     # three columns always at the end of each style of table
-    ahce[f'Heat Extracted({model.surfaceplant.HeatkWhExtracted.CurrentUnits.value})|:8.2f'] = \
-        model.surfaceplant.HeatkWhExtracted.value / 1E6
+    if not combined:
+        ahce[f'Heat Extracted({model.surfaceplant.HeatkWhExtracted.CurrentUnits.value})|:8.2f'] = \
+            model.surfaceplant.HeatkWhExtracted.value / 1E6
     ahce[f'Reservoir Heat Content ({model.surfaceplant.RemainingReservoirHeatContent.CurrentUnits.value})|:8.2f'] = \
         model.surfaceplant.RemainingReservoirHeatContent.value
     ahce[f'Percentage of Total Heat Mined (%)|:8.2f'] = \
@@ -836,8 +858,11 @@ def print_outputs_rich(
     # create a Coam array and zero out the OPEX during construction years
     construction_years_zeros = np.zeros(model.surfaceplant.construction_years.value)
     Coam = np.zeros(model.surfaceplant.construction_years.value + model.surfaceplant.plant_lifetime.value)
-    for ii in range(model.surfaceplant.construction_years.value, model.surfaceplant.plant_lifetime.value + 1):
-        Coam[ii] = econ.Coam.value
+    operating = slice(model.surfaceplant.construction_years.value, None)
+    Coam[operating] = econ.Coam.value
+    if combined:
+        Coam[operating] += (model.surfaceplant.PumpingkWh.quantity()
+                            * model.surfaceplant.electricity_cost_to_buy.quantity()).to(econ.Coam.CurrentUnits.value).magnitude
 
     cashflow: pd.DataFrame = pd.DataFrame()
 
@@ -897,7 +922,7 @@ def print_outputs_rich(
                           pumping_power_profiles, sdac_df, addon_df)
 
         # Get rid of any trailing spaces in that output file - they are confusing the testing code
-        with open(text_output_file.value, 'r+') as fp:
+        with open(text_output_file.value, 'r+', encoding='UTF-8') as fp:
             lines = fp.readlines()
             fp.seek(0)
             fp.truncate()
@@ -1014,7 +1039,8 @@ def Write_Text_Output(output_path: str, simulation_metadata: list, summary: list
                       engineering_parameters: list, resource_characteristics: list, reservoir_parameters: list,
                       reservoir_stimulation_results: list, CAPEX: list, OPEX: list, surface_equipment_results: list,
                       sdac_results: list, addon_results: list, hce: pd.DataFrame, ahce: pd.DataFrame,
-                      cashflow: pd.DataFrame, sdac_df: pd.DataFrame, addon_df: pd.DataFrame) -> None:
+                      cashflow: pd.DataFrame, pumping_power_profiles: pd.DataFrame,
+                      sdac_df: pd.DataFrame, addon_df: pd.DataFrame) -> None:
     """
     This function writes out the text output
     :param output_path: the path to the output file
@@ -1080,6 +1106,8 @@ def Write_Text_Output(output_path: str, simulation_metadata: list, summary: list
         Write_Complex_Text_table('HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE', hce, 1, f)
         Write_Complex_Text_table('ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE', ahce, 1, f)
         Write_Complex_Text_table('REVENUE & CASHFLOW PROFILE', cashflow, 1, f)
+        if len(pumping_power_profiles) > 0:
+            Write_Complex_Text_table('PUMPING POWER PROFILES', pumping_power_profiles, 1, f)
         if len(addon_df) > 0:
             Write_Complex_Text_table('ADD-ON PROFILE', addon_df, 1, f)
         if len(sdac_df) > 0:
@@ -1180,7 +1208,8 @@ def Write_HTML_Output(html_path: str, simulation_metadata: list, summary: list, 
 
     """
 
-    console = Console(style='bold black on white', force_terminal=True, record=True, width=500)
+    # Fix both dimensions so Rich preserves the report width even in a noninteractive terminal.
+    console = Console(style='bold black on white', force_terminal=True, record=True, width=500, height=25)
 
     # write out the simulation metadata
     console.print('*****************')
@@ -1271,7 +1300,8 @@ def Plot_Twin_Graph(title: str, html_path: str, x: pd.array, y1: pd.array, y2: p
     short_names: set = set()
     title = removeDisallowedFilenameChars(title.replace(' ', '_'))
     save_path = Path(Path(html_path).parent, f'{title}.png')
-    plt.savefig(save_path)
+    fig.savefig(save_path)
+    plt.close(fig)
     short_names.add(title)
     full_names.add(save_path)
 
@@ -1312,7 +1342,8 @@ def Plot_Single_Graph(title: str, html_path: str, x: pd.array, y: pd.array, x_la
     short_names: set = set()
     title = removeDisallowedFilenameChars(title.replace(' ', '_'))
     save_path = Path(Path(html_path).parent, f'{title}.png')
-    plt.savefig(save_path)
+    fig.savefig(save_path)
+    plt.close(fig)
     short_names.add(title)
     full_names.add(save_path)
 
@@ -1345,6 +1376,9 @@ def Plot_Tables_Into_HTML(enduse_option: intParameter, plant_type: intParameter,
     """
 
     # HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILES
+    hce = hce.drop(columns='index')
+    ahce = ahce.drop(columns='index')
+    cashflow = cashflow.drop(columns='index')
     # Plot the three that appear for all end uses
     Plot_Single_Graph('HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILES: Thermal Drawdown',
                       html_path, hce.values[0:, 0], hce.values[0:, 1], hce.columns[0].split('|')[0], hce.columns[1].split('|')[0])
@@ -1358,6 +1392,10 @@ def Plot_Tables_Into_HTML(enduse_option: intParameter, plant_type: intParameter,
                         html_path, hce.values[0:, 0], hce.values[0:, 5], hce.columns[0].split('|')[0], hce.columns[5].split('|')[0])
         Plot_Single_Graph('HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILES: Net Power',
                         html_path, hce.values[0:, 0], hce.values[0:, 4], hce.columns[0].split('|')[0], hce.columns[4].split('|')[0])
+    elif plant_type.value == PlantType.HEATING_AND_COOLING:
+        Plot_Twin_Graph('HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILES: Useful Heating & Cooling',
+                        html_path, hce['Year|:2.0f'], hce['Useful Heating (MW)|:8.4f'], hce['Useful Cooling (MW)|:8.4f'],
+                        'Year', 'Useful Heating (MW)', 'Useful Cooling (MW)')
     elif enduse_option.value == EndUseOptions.HEAT and plant_type.value not in [PlantType.HEAT_PUMP, PlantType.DISTRICT_HEATING, PlantType.ABSORPTION_CHILLER]:
         # only direct-use
         Plot_Single_Graph('HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILES: Net Heat',
@@ -1388,21 +1426,24 @@ def Plot_Tables_Into_HTML(enduse_option: intParameter, plant_type: intParameter,
 
     # ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE
     # plot the common graphs
+    extracted = next(col for col in ahce if col.startswith(('Heat Extracted(', 'Geothermal Extracted (')))
+    content = next(col for col in ahce if col.startswith('Reservoir Heat Content ('))
+    mined = next(col for col in ahce if col.startswith('Percentage of Total Heat Mined ('))
     Plot_Twin_Graph('ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE: Heat Extracted & Reservoir Heat Content',
-                    html_path, ahce.values[0:, 0], ahce.values[0:, 2], ahce.values[0:, 3],
-                    ahce.columns[0].split('|')[0], ahce.columns[2].split('|')[0], ahce.columns[3].split('|')[0])
-    if plant_type.value in [PlantType.DISTRICT_HEATING]:
-        # columns are in a different place for district heating
-        Plot_Single_Graph('ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE: Percentage of Total Heat Mined',
-                          html_path, ahce.values[0:, 0], ahce.values[0:, 5], ahce.columns[0].split('|')[0], ahce.columns[5].split('|')[0])
-    else:
-        Plot_Single_Graph('ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE: Percentage of Total Heat Mined',
-                          html_path, ahce.values[0:, 0], ahce.values[0:, 4], ahce.columns[0].split('|')[0], ahce.columns[4].split('|')[0])
+                    html_path, ahce['Year|:2.0f'], ahce[extracted], ahce[content], 'Year',
+                    extracted.split('|')[0], content.split('|')[0])
+    Plot_Single_Graph('ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE: Percentage of Total Heat Mined',
+                      html_path, ahce['Year|:2.0f'], ahce[mined], 'Year', mined.split('|')[0])
 
     if enduse_option.value == EndUseOptions.ELECTRICITY:
         # only electricity
         Plot_Single_Graph('ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE: Electricity Provided',
                           html_path, ahce.values[0:, 0], ahce.values[0:, 1], ahce.columns[0].split('|')[0], ahce.columns[1].split('|')[0])
+    elif plant_type.value == PlantType.HEATING_AND_COOLING:
+        Plot_Twin_Graph('ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE: Useful Heating & Cooling',
+                        html_path, ahce['Year|:2.0f'], ahce['Useful Heating (GWh/year)|:8.4f'],
+                        ahce['Useful Cooling (GWh/year)|:8.4f'], 'Year', 'Useful Heating (GWh/year)',
+                        'Useful Cooling (GWh/year)')
     elif plant_type.value == PlantType.ABSORPTION_CHILLER:
         # absorption chiller
         Plot_Single_Graph('ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE: Cooling Provided',

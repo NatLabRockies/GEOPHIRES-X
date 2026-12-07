@@ -1,0 +1,243 @@
+                               *****************
+                               ***CASE REPORT***
+                               *****************
+
+Simulation Metadata
+----------------------
+ GEOPHIRES Version: 3.21.2
+ Simulation Date: 2026-12-05
+ Simulation Time:  14:14
+ Calculation Time:      0.317 sec
+
+                           ***SUMMARY OF RESULTS***
+
+      End-Use Option: Direct-Use Heat
+      Surface Application: Combined Heating and Cooling
+      Average Direct-Use Heat Production:                     3.77 MW
+      Average Cooling Production:                             3.96 MW
+      Direct-Use heat breakeven price (LCOH):       7.42 USD/MMBTU
+      Direct-Use Cooling Breakeven Price (LCOC):      10.60 USD/MMBTU
+      Number of production wells:                             1
+      Number of injection wells:                              1
+      Flowrate per production well:                          50.0 kg/sec
+      Well depth:                                             2.1 kilometer
+      Geothermal gradient:                                     45 degC/km
+
+
+                           ***ECONOMIC PARAMETERS***
+
+      Economic Model = Standard Levelized Cost
+      Interest Rate:                                          7.00 %
+      Accrued financing during construction:                 0.00 %
+      Project lifetime:                                      30 yr
+      Capacity factor:                                       90.0 %
+      Project NPV:                                          13.81 MUSD
+      Project IRR:                                          13.88 %
+      Project VIR=PI=PIR:                                    1.72
+      Project MOIC:                                          1.76
+      Project Payback Period:                                       7.89 yr
+
+                          ***ENGINEERING PARAMETERS***
+
+      Number of Production Wells:                             1
+      Number of Injection Wells:                              1
+      Well depth:                                             2.1 kilometer
+      Water loss rate:                                        0.0 %
+      Pump efficiency:                                       75.0 %
+      Injection temperature:                                 55.0 degC
+      User-provided production well temperature drop
+      Constant production well temperature drop:              5.0 degC
+      Flowrate per production well:                          50.0 kg/sec
+      Injection well casing ID:                               8.000 in
+      Production well casing ID:                              8.000 in
+      Number of times redrilling:                             0
+
+
+                         ***RESOURCE CHARACTERISTICS***
+
+      Maximum reservoir temperature:                        400.0 degC
+      Number of segments:                                     1
+      Geothermal gradient:                                        45 degC/km
+
+
+                           ***RESERVOIR PARAMETERS***
+
+      Reservoir Model = Annual Percentage Thermal Drawdown Model
+      Annual Thermal Drawdown:                                0.500 1/year
+      Bottom-hole temperature:                              109.50 degC
+      Warning: the reservoir dimensions and thermo-physical properties
+               listed below are default values if not provided by the user.
+               They are only used for calculating remaining heat content.
+      Reservoir volume:                               125000000 m**3
+      Reservoir hydrostatic pressure:                         20488.96 kPa
+      Plant outlet pressure:                                416.74 kPa
+      Production wellhead pressure:                         485.69 kPa
+      Productivity Index:                                    10.00 kg/sec/bar
+      Injectivity Index:                                     10.00 kg/sec/bar
+      Reservoir density:                                   2700.00 kg/m**3
+      Reservoir heat capacity:                             1000.00 J/kg/K
+
+
+                           ***RESERVOIR SIMULATION RESULTS***
+
+      Maximum Production Temperature:                       104.5 degC
+      Average Production Temperature:                       100.4 degC
+      Minimum Production Temperature:                        96.3 degC
+      Initial Production Temperature:                       104.5 degC
+      Average Reservoir Heat Extraction:                      9.43 MW
+      Wellbore Heat Transmission Model = Constant Temperature Drop:       5.0 degC
+      Average Injection Well Pump Pressure Drop:            301.3 kPa
+      Average Production Well Pump Pressure Drop:           589.5 kPa
+
+
+                          ***CAPITAL COSTS (M$)***
+
+         Exploration costs:                                   3.43 MUSD
+         Drilling and completion costs:                       5.83 MUSD
+         Drilling and completion costs per well:              2.92 MUSD
+         Stimulation costs:                                   1.51 MUSD
+         Surface power plant costs:                           7.26 MUSD
+            of which Absorption Chiller Cost:                 3.95 MUSD
+         Field gathering system costs:                        1.14 MUSD
+         Total surface equipment costs:                       8.40 MUSD
+      Total capital costs:                                   19.18 MUSD
+
+
+                ***OPERATING AND MAINTENANCE COSTS (M$/yr)***
+
+         Wellfield maintenance costs:                         0.13 MUSD/yr
+         Power plant maintenance costs:                       0.24 MUSD/yr
+         Water costs:                                         0.00 MUSD/yr
+         Average Reservoir Pumping Cost:                      0.03 MUSD/yr
+         Absorption Chiller O&M Cost:                         0.08 MUSD/yr
+      Total operating and maintenance costs:                  0.49 MUSD/yr
+
+
+                           ***SURFACE EQUIPMENT SIMULATION RESULTS***
+
+      Maximum Net Heat Production:                            4.11 MW
+      Average Net Heat Production:                            3.77 MW
+      Minimum Net Heat Production:                            3.43 MW
+      Initial Net Heat Production:                            4.11 MW
+      Average Annual Heat Production:                        29.72 GWh
+      Maximum Cooling Production:                             4.32 MW
+      Average Cooling Production:                             3.96 MW
+      Minimum Cooling Production:                             3.60 MW
+      Initial Cooling Production:                             4.32 MW
+      Average Annual Cooling Production:                     31.21 GWh/year
+      Average Pumping Power:                                  0.06 MW
+
+                            ************************************************************
+                            *  HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE  *
+                            ************************************************************
+  YEAR      GEOTHERMAL     DIRECT HEAT         CHILLER          USEFUL          USEFUL
+             EXTRACTED       ALLOCATED    DRIVING HEAT         HEATING         COOLING
+                  (MW)            (MW)            (MW)            (MW)            (MW)
+     0         10.2812          4.1125          6.1687          4.1125          4.3181
+     1         10.2241          4.0896          6.1345          4.0896          4.2941
+     2         10.1670          4.0668          6.1002          4.0668          4.2702
+     3         10.1100          4.0440          6.0660          4.0440          4.2462
+     4         10.0529          4.0212          6.0317          4.0212          4.2222
+     5          9.9958          3.9983          5.9975          3.9983          4.1982
+     6          9.9387          3.9755          5.9632          3.9755          4.1743
+     7          9.8817          3.9527          5.9290          3.9527          4.1503
+     8          9.8246          3.9298          5.8948          3.9298          4.1263
+     9          9.7675          3.9070          5.8605          3.9070          4.1024
+    10          9.7104          3.8842          5.8263          3.8842          4.0784
+    11          9.6534          3.8613          5.7920          3.8613          4.0544
+    12          9.5963          3.8385          5.7578          3.8385          4.0304
+    13          9.5392          3.8157          5.7235          3.8157          4.0065
+    14          9.4821          3.7929          5.6893          3.7929          3.9825
+    15          9.4251          3.7700          5.6550          3.7700          3.9585
+    16          9.3680          3.7472          5.6208          3.7472          3.9346
+    17          9.3109          3.7244          5.5866          3.7244          3.9106
+    18          9.2539          3.7015          5.5523          3.7015          3.8866
+    19          9.1968          3.6787          5.5181          3.6787          3.8626
+    20          9.1397          3.6559          5.4838          3.6559          3.8387
+    21          9.0826          3.6331          5.4496          3.6331          3.8147
+    22          9.0256          3.6102          5.4153          3.6102          3.7907
+    23          8.9685          3.5874          5.3811          3.5874          3.7668
+    24          8.9114          3.5646          5.3468          3.5646          3.7428
+    25          8.8543          3.5417          5.3126          3.5417          3.7188
+    26          8.7973          3.5189          5.2784          3.5189          3.6948
+    27          8.7402          3.4961          5.2441          3.4961          3.6709
+    28          8.6831          3.4732          5.2099          3.4732          3.6469
+    29          8.6260          3.4504          5.1756          3.4504          3.6229
+
+
+                              *******************************************************************
+                              *  ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE  *
+                              *******************************************************************
+  YEAR      GEOTHERMAL     DIRECT HEAT         CHILLER          USEFUL          USEFUL
+             EXTRACTED       ALLOCATED    DRIVING HEAT         HEATING         COOLING
+            (GWh/year)      (GWh/year)      (GWh/year)      (GWh/year)      (GWh/year)
+     1         80.8319         32.3328         48.4991         32.3328         33.9494
+     2         80.3819         32.1528         48.2291         32.1528         33.7604
+     3         79.9319         31.9728         47.9592         31.9728         33.5714
+     4         79.4820         31.7928         47.6892         31.7928         33.3824
+     5         79.0320         31.6128         47.4192         31.6128         33.1934
+     6         78.5820         31.4328         47.1492         31.4328         33.0044
+     7         78.1320         31.2528         46.8792         31.2528         32.8155
+     8         77.6821         31.0728         46.6092         31.0728         32.6265
+     9         77.2321         30.8928         46.3393         30.8928         32.4375
+    10         76.7821         30.7129         46.0693         30.7129         32.2485
+    11         76.3322         30.5329         45.7993         30.5329         32.0595
+    12         75.8822         30.3529         45.5293         30.3529         31.8705
+    13         75.4322         30.1729         45.2593         30.1729         31.6815
+    14         74.9822         29.9929         44.9893         29.9929         31.4925
+    15         74.5323         29.8129         44.7194         29.8129         31.3036
+    16         74.0823         29.6329         44.4494         29.6329         31.1146
+    17         73.6323         29.4529         44.1794         29.4529         30.9256
+    18         73.1824         29.2729         43.9094         29.2729         30.7366
+    19         72.7324         29.0930         43.6394         29.0930         30.5476
+    20         72.2824         28.9130         43.3694         28.9130         30.3586
+    21         71.8324         28.7330         43.0995         28.7330         30.1696
+    22         71.3825         28.5530         42.8295         28.5530         29.9806
+    23         70.9325         28.3730         42.5595         28.3730         29.7916
+    24         70.4825         28.1930         42.2895         28.1930         29.6027
+    25         70.0326         28.0130         42.0195         28.0130         29.4137
+    26         69.5826         27.8330         41.7495         27.8330         29.2247
+    27         69.1326         27.6530         41.4796         27.6530         29.0357
+    28         68.6826         27.4731         41.2096         27.4731         28.8467
+    29         68.2327         27.2931         40.9396         27.2931         28.6577
+    30         67.8389         27.1356         40.7034         27.1356         28.4924
+
+
+                             ********************************
+                             *  REVENUE & CASHFLOW PROFILE  *
+                             ********************************
+Year            Electricity             |            Heat                  |           Cooling                 |         Carbon                    |          Project
+Since     Price   Ann. Rev.  Cumm. Rev. |   Price   Ann. Rev.   Cumm. Rev. |  Price   Ann. Rev.   Cumm. Rev.   |   Price   Ann. Rev.   Cumm. Rev.  | OPEX    Net Rev.      Net Cashflow
+Start    (cents/kWh)(MUSD/yr) (MUSD)    |(cents/kWh) (MUSD/yr)    (MUSD)   |(cents/kWh) (MUSD/yr)    (MUSD)    |(USD/lb)    (MUSD/yr)    (MUSD)    |(MUSD/yr) (MUSD/yr)    (MUSD)
+________________________________________________________________________________________________________________________________________________________________________________________
+  0      0.00           0.00   0.00     |    0.00     0.00         0.00    |    0.00     0.00         0.00     |    0.00     0.00         0.00     |  0.00     -19.18     -19.18
+  1      5.50           0.00   0.00     |    4.00     1.29         1.29    |    6.00     2.04         2.04     |    0.00     0.00         0.00     |  0.49      2.84     -16.34
+  2      5.50           0.00   0.00     |    4.00     1.29         2.58    |    6.00     2.03         4.06     |    0.00     0.00         0.00     |  0.49      2.82     -13.52
+  3      5.50           0.00   0.00     |    4.00     1.28         3.86    |    6.00     2.01         6.08     |    0.00     0.00         0.00     |  0.49      2.80     -10.72
+  4      5.50           0.00   0.00     |    4.00     1.27         5.13    |    6.00     2.00         8.08     |    0.00     0.00         0.00     |  0.49      2.78     -7.93
+  5      5.50           0.00   0.00     |    4.00     1.26         6.39    |    6.00     1.99        10.07     |    0.00     0.00         0.00     |  0.49      2.77     -5.16
+  6      5.50           0.00   0.00     |    4.00     1.26         7.65    |    6.00     1.98        12.05     |    0.00     0.00         0.00     |  0.49      2.75     -2.42
+  7      5.50           0.00   0.00     |    4.00     1.25         8.90    |    6.00     1.97        14.02     |    0.00     0.00         0.00     |  0.49      2.73      0.31
+  8      5.50           0.00   0.00     |    4.00     1.24        10.14    |    6.00     1.96        15.98     |    0.00     0.00         0.00     |  0.49      2.71      3.02
+  9      5.50           0.00   0.00     |    4.00     1.24        11.38    |    6.00     1.95        17.92     |    0.00     0.00         0.00     |  0.49      2.69      5.71
+ 10      5.50           0.00   0.00     |    4.00     1.23        12.61    |    6.00     1.93        19.86     |    0.00     0.00         0.00     |  0.49      2.67      8.38
+ 11      5.50           0.00   0.00     |    4.00     1.22        13.83    |    6.00     1.92        21.78     |    0.00     0.00         0.00     |  0.49      2.65     11.04
+ 12      5.50           0.00   0.00     |    4.00     1.21        15.04    |    6.00     1.91        23.70     |    0.00     0.00         0.00     |  0.49      2.64     13.67
+ 13      5.50           0.00   0.00     |    4.00     1.21        16.25    |    6.00     1.90        25.60     |    0.00     0.00         0.00     |  0.49      2.62     16.29
+ 14      5.50           0.00   0.00     |    4.00     1.20        17.45    |    6.00     1.89        27.49     |    0.00     0.00         0.00     |  0.49      2.60     18.89
+ 15      5.50           0.00   0.00     |    4.00     1.19        18.64    |    6.00     1.88        29.36     |    0.00     0.00         0.00     |  0.49      2.58     21.47
+ 16      5.50           0.00   0.00     |    4.00     1.19        19.83    |    6.00     1.87        31.23     |    0.00     0.00         0.00     |  0.49      2.56     24.03
+ 17      5.50           0.00   0.00     |    4.00     1.18        21.01    |    6.00     1.86        33.09     |    0.00     0.00         0.00     |  0.49      2.54     26.57
+ 18      5.50           0.00   0.00     |    4.00     1.17        22.18    |    6.00     1.84        34.93     |    0.00     0.00         0.00     |  0.49      2.52     29.09
+ 19      5.50           0.00   0.00     |    4.00     1.16        23.34    |    6.00     1.83        36.76     |    0.00     0.00         0.00     |  0.49      2.50     31.60
+ 20      5.50           0.00   0.00     |    4.00     1.16        24.50    |    6.00     1.82        38.58     |    0.00     0.00         0.00     |  0.49      2.49     34.08
+ 21      5.50           0.00   0.00     |    4.00     1.15        25.65    |    6.00     1.81        40.39     |    0.00     0.00         0.00     |  0.49      2.47     36.55
+ 22      5.50           0.00   0.00     |    4.00     1.14        26.79    |    6.00     1.80        42.19     |    0.00     0.00         0.00     |  0.49      2.45     39.00
+ 23      5.50           0.00   0.00     |    4.00     1.13        27.92    |    6.00     1.79        43.98     |    0.00     0.00         0.00     |  0.49      2.43     41.43
+ 24      5.50           0.00   0.00     |    4.00     1.13        29.05    |    6.00     1.78        45.76     |    0.00     0.00         0.00     |  0.49      2.41     43.84
+ 25      5.50           0.00   0.00     |    4.00     1.12        30.17    |    6.00     1.76        47.52     |    0.00     0.00         0.00     |  0.49      2.39     46.23
+ 26      5.50           0.00   0.00     |    4.00     1.11        31.29    |    6.00     1.75        49.28     |    0.00     0.00         0.00     |  0.49      2.37     48.60
+ 27      5.50           0.00   0.00     |    4.00     1.11        32.39    |    6.00     1.74        51.02     |    0.00     0.00         0.00     |  0.49      2.35     50.96
+ 28      5.50           0.00   0.00     |    4.00     1.10        33.49    |    6.00     1.73        52.75     |    0.00     0.00         0.00     |  0.49      2.34     53.29
+ 29      5.50           0.00   0.00     |    4.00     1.09        34.58    |    6.00     1.72        54.47     |    0.00     0.00         0.00     |  0.49      2.32     55.61
+ 30      5.50           0.00   0.00     |    4.00     1.09        35.67    |    6.00     1.71        56.18     |    0.00     0.00         0.00     |  0.49      2.30     57.91

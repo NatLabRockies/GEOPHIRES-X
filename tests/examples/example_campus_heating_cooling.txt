@@ -1,0 +1,23 @@
+# Campus hot water and chilled water from one geothermal wellfield
+End-Use Option, 2
+Power Plant Type, 10
+Heat Allocation to Chiller, 60
+Absorption Chiller COP, 0.70
+End-Use Efficiency Factor, 1
+Utilization Factor, 0.9
+Reservoir Model, 4
+Reservoir Depth, 2.1
+Gradient 1, 45
+Surface Temperature, 15
+Injection Temperature, 55
+Number of Production Wells, 1
+Number of Injection Wells, 1
+Production Flow Rate per Well, 50
+Ramey Production Wellbore Model, 0
+Production Wellbore Temperature Drop, 5
+Economic Model, 2
+Starting Heat Sale Price, 0.04
+Ending Heat Sale Price, 0.04
+Starting Cooling Sale Price, 0.06
+Ending Cooling Sale Price, 0.06
+Print Output to Console, 0

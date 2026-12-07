@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import math
 import os
 import sys
 from pathlib import Path
@@ -941,15 +940,7 @@ class EconomicsSamTestCase(BaseTestCase):
         self.assertEqual(([21], [9]), _get_fed_and_state_tax_rates(0.3))
         self.assertEqual(([10], [0]), _get_fed_and_state_tax_rates(0.1))
 
-    def test_nan_after_tax_irr_output_param(self):
-        """
-        Verify that After-tax IRRs that would have been calculated as NaN by SAM are instead calculated with
-        numpy-financial.irr
-        """
-
-        def _irr(_r: GeophiresXResult) -> float:
-            return _r.result['ECONOMIC PARAMETERS']['After-tax IRR']['value']
-
+    def test_after_tax_irr_matches_net_cash_flow(self):
         rate_params = {
             'Electricity Escalation Rate Per Year': 0.00348993288590604,
             'Starting Electricity Sale Price': 0.13,
@@ -958,25 +949,13 @@ class EconomicsSamTestCase(BaseTestCase):
         after_tax_irr_cash_flow_entries = EconomicsSamTestCase._get_cash_flow_row(
             r.result['SAM CASH FLOW PROFILE'], 'After-tax cumulative IRR (%)'
         )
-        sam_after_tax_irr_calc = float(after_tax_irr_cash_flow_entries[-1])
-
-        try:
-            # As of 2025-11-14, this assertion is expected to fail because After-tax cumulative IRR is now backfilled
-            # upstream by the SAM-EM as part of adjusting IRR for multi-year construction periods.
-            # However, we would want to run the remainder of the test if the assertion does pass, hence why skipping
-            # is conditional.
-            assert math.isnan(sam_after_tax_irr_calc)
-        except AssertionError:
-            self.skipTest('Skipping because NaN after-tax IRR is now handled upstream by SAM-EM')
-
         after_tax_cash_flow = EconomicsSamTestCase._get_cash_flow_row(
-            r.result['SAM CASH FLOW PROFILE'], 'Total after-tax returns ($)'
+            r.result['SAM CASH FLOW PROFILE'], 'After-tax net cash flow ($)'
         )
         npf_irr = npf.irr(after_tax_cash_flow) * 100.0
 
-        r_irr = _irr(r)
-        self.assertFalse(math.isnan(r_irr))
-        self.assertAlmostEqual(npf_irr, r_irr, places=2)
+        self.assertAlmostEqual(npf_irr, r.result['ECONOMIC PARAMETERS']['After-tax IRR']['value'], places=2)
+        self.assertAlmostEqual(npf_irr, after_tax_irr_cash_flow_entries[-1], places=2)
 
     def test_nan_irr_cash_flow_line_items_for_multiple_construction_years(self):
         """
@@ -1014,31 +993,11 @@ class EconomicsSamTestCase(BaseTestCase):
         self.assertIsNone(_payback_period(r))
 
     def test_accrued_financing_during_construction(self):
-        def _accrued_financing(_r: GeophiresXResult) -> float:
-            econ_params = _r.result['ECONOMIC PARAMETERS']
-            acf_key = 'Accrued financing during construction'
-            if econ_params[acf_key] is None:
-                self.skipTest(f'Economic parameters do not contain {acf_key}. (This is expected/OK.)')
-
-            return econ_params[acf_key]['value']
-
-        params1 = {
-            'Construction Years': 1,
-            'Inflation Rate': 0.04769,
-        }
-        r1: GeophiresXResult = self._get_result(
-            params1, file_path=self._get_test_file_path('generic-egs-case-3_no-inflation-rate-during-construction.txt')
-        )
-        self.assertAlmostEqual(0, _accrued_financing(r1), places=1)
-
-        params2 = {
-            'Construction Years': 1,
-            'Inflation Rate During Construction': 0.15,
-        }
-        r2: GeophiresXResult = self._get_result(
-            params2, file_path=self._get_test_file_path('generic-egs-case-3_no-inflation-rate-during-construction.txt')
-        )
-        self.assertEqual(0, _accrued_financing(r2))
+        input_file = Path(self._get_test_file_path('generic-egs-case-3_no-inflation-rate-during-construction.txt'))
+        for inflation in [{'Inflation Rate': 0.04769}, {'Inflation Rate During Construction': 0.15}]:
+            with self.subTest(inflation=inflation):
+                model = self._new_model(input_file, {'Economic Model': 5, 'Construction Years': 1, **inflation})
+                self.assertEqual(0, model.economics.accrued_financing_during_construction_percentage.value)
 
     def test_add_ons(self):
         no_add_ons_result = self._get_result(

@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import io
-import logging
 import os
 import re
+import subprocess
 import sys
 import tempfile
-import unittest
 import uuid
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from geophires_x.Parameter import OutputParameter
 from geophires_x.Parameter import ParameterEntry
@@ -162,24 +162,15 @@ class HipRaXTestCase(BaseTestCase):
         hip_ra.Calculate()
         assert hip_ra.reservoir_volume.value == hip_ra.reservoir_area.value * hip_ra.reservoir_thickness.value
 
-    @unittest.skip(reason='FIXME: Race condition if tests are run in parallel')
     def test_standard_outputs(self):
         """Prints the standard outputs to the output file"""
 
         hip_ra = self._new_hip_ra_test_instance()
-        hip_ra.PrintOutputs()
-
-        # Assert that the output file is created
-        # ruff: noqa: PTH110
-        assert os.path.exists('HIP.out')
-
-        # Assert that the output file is not empty
-        # ruff: noqa: PTH202
-        assert os.path.getsize('HIP.out') > 0
-
-        # Clean up the output file
-        # ruff: noqa: PTH107
-        os.remove('HIP.out')
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory, 'HIP.out')
+            with patch.object(sys, 'argv', ['hip-ra-x', '', str(report)]):
+                hip_ra.PrintOutputs()
+            self.assertIn('***HIP CASE REPORT***', report.read_text(encoding='utf-8'))
 
     def test_converts_units_back(self):
         """Converts Units back to PreferredUnits, if required"""
@@ -200,17 +191,14 @@ class HipRaXTestCase(BaseTestCase):
             param: OutputParameter = hip_ra.OutputParameterDict[key]
             assert param.CurrentUnits == param.PreferredUnits
 
-    @unittest.skip(reason='FIXME: Race condition if tests are run in parallel')
     def test_raises_permission_error(self):
         """Raises a PermissionError if there is no permission to write to the output file"""
 
         hip_ra = self._new_hip_ra_test_instance()
-        # Create a read-only file
-        Path.chmod('HIP.out', 0o444)
-        with self.assertRaises(PermissionError):
-            hip_ra.PrintOutputs()
-        # Restore file permissions
-        Path.chmod('HIP.out', 0o644)
+        with patch('hip_ra_x.hip_ra_x.open', side_effect=PermissionError('read-only report')) as open_report:
+            with self.assertRaisesRegex(PermissionError, 'read-only report'):
+                hip_ra.PrintOutputs()
+        self.assertEqual('w', open_report.call_args.args[1])
 
     def test_handles_converting_output_units(self):
         """Handles converting output units for all classes of units (TEMPERATURE, DENSITY, etc.)"""
@@ -427,12 +415,24 @@ class HipRaXTestCase(BaseTestCase):
         # assert hip_ra.rejection_entropy.value == 0.367
         # assert hip_ra.rejection_enthalpy.value == 104.8
 
-    @unittest.skip(reason='FIXME: Race condition if tests are run in parallel')
     def test_logger_initialization(self):
-        hip_ra = self._new_hip_ra_test_instance(enable_hip_ra_logging_config=True)
-        assert hip_ra.logger.name == 'root'
-        assert hip_ra.logger.level == logging.INFO
-        assert hip_ra.logger.isEnabledFor(logging.INFO) is True
+        # Loading logging.conf replaces the process's root handlers and opens a relative log file.
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(  # noqa: S603 - fixed test script using the current interpreter
+                [
+                    sys.executable,
+                    '-c',
+                    'import logging\n'
+                    'from hip_ra_x.hip_ra_x import HIP_RA_X\n'
+                    'logger = HIP_RA_X().logger\n'
+                    'print(logger.name, logger.level == logging.INFO, logger.isEnabledFor(logging.INFO))',
+                ],
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+        self.assertEqual('root True True', result.stdout.strip())
 
     def test_handling_input_file_not_found(self):
         client = HipRaClient()

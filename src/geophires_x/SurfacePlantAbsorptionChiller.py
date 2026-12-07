@@ -39,7 +39,7 @@ class SurfacePlantAbsorptionChiller(SurfacePlant):
         # Input parameters absorption chiller
         self.absorption_chiller_cop = self.ParameterDict[self.absorption_chiller_cop.Name] = floatParameter(
             "Absorption Chiller COP",
-            value=0.7,
+            DefaultValue=0.7,
             Min=0.1,
             Max=1.5,
             UnitType=Units.PERCENT,
@@ -82,6 +82,10 @@ class SurfacePlantAbsorptionChiller(SurfacePlant):
 
         model.logger.info(f"complete {self.__class__.__name__}: {__name__}")
 
+    def _allocate_heat(self):
+        self.HeatProduced.value = self.HeatExtracted.value
+        return self.HeatExtracted.value
+
     def Calculate(self, model: Model) -> None:
         """
         The Calculate function is where all the calculations are done.
@@ -105,9 +109,8 @@ class SurfacePlantAbsorptionChiller(SurfacePlant):
         # All extracted heat will go to absorption chiller and there is the end-use efficiency factor. [MWth]
         self.HeatExtracted.value = model.wellbores.nprod.value * model.wellbores.prodwellflowrate.value * model.reserv.cpwater.value * (
             model.wellbores.ProducedTemperature.value - model.wellbores.Tinj.value) / 1E6  # heat extracted from geofluid [MWth]
-        self.HeatProduced.value = self.HeatExtracted.value
-
-        self.cooling_produced.value = self.HeatProduced.value * self.absorption_chiller_cop.value * self.enduse_efficiency_factor.value  # MW
+        chiller_driving_heat = self._allocate_heat()
+        self.cooling_produced.value = chiller_driving_heat * self.absorption_chiller_cop.value * self.enduse_efficiency_factor.value  # MW
 
         # Calculate annual electricity/heat production
         # all end-use options have "heat extracted from reservoir" and pumping kWs
@@ -137,3 +140,30 @@ class SurfacePlantAbsorptionChiller(SurfacePlant):
 
         self._calculate_derived_outputs(model)
         model.logger.info(f"complete {self.__class__.__name__}: {__name__}")
+
+
+class SurfacePlantHeatingAndCooling(SurfacePlantAbsorptionChiller):
+    """Split one geothermal heat stream between direct delivery and absorption cooling."""
+
+    def __init__(self, model: Model):
+        super().__init__(model)
+        name = "Heat Allocation to Chiller"
+        self.chiller_allocation = self.ParameterDict[name] = floatParameter(
+            name, DefaultValue=50., Min=0., Max=100., UnitType=Units.PERCENT,
+            PreferredUnits=PercentUnit.PERCENT, CurrentUnits=PercentUnit.PERCENT,
+            ToolTipText="Percentage of extracted geothermal heat sent to the absorption chiller.",
+        )
+
+        self.direct_heat_input = self.OutputParameterDict["Heat Allocated to Direct Heating"] = OutputParameter(
+            "Heat Allocated to Direct Heating", UnitType=Units.POWER, PreferredUnits=PowerUnit.MW, CurrentUnits=PowerUnit.MW)
+        self.chiller_heat_input = self.OutputParameterDict["Chiller Driving Heat"] = OutputParameter(
+            "Chiller Driving Heat", UnitType=Units.POWER, PreferredUnits=PowerUnit.MW, CurrentUnits=PowerUnit.MW)
+        self.HeatkWhExtracted.CurrentUnits = self.HeatkWhExtracted.PreferredUnits = EnergyFrequencyUnit.KWhPERYEAR
+
+    def _allocate_heat(self):
+        if not 0 <= self.chiller_allocation.value <= 100:
+            raise ValueError("Heat Allocation to Chiller must be between 0 and 100 percent.")
+        self.chiller_heat_input.value = self.HeatExtracted.value * (self.chiller_allocation.value / 100.)
+        self.direct_heat_input.value = self.HeatExtracted.value - self.chiller_heat_input.value
+        self.HeatProduced.value = self.direct_heat_input.value * self.enduse_efficiency_factor.value
+        return self.chiller_heat_input.value
