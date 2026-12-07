@@ -226,8 +226,13 @@ def _case_row(case_id, seed, input_values, outputs, args, python_path, counts):
     with open(tmp_input_file, 'a') as f:
         f.write('\n' + input_file_entries)
     sys.argv = [args.Code_File, tmp_input_file, tmp_output_file]
-    if args.Code_File.endswith('GEOPHIRESv3.py'):
+    builtin_root = Path(__file__).resolve().parents[1]
+    if Path(args.Code_File) == builtin_root / 'geophires_x' / 'GEOPHIRESv3.py':
         model = Model(False, Path(tmp_input_file))
+        for name in ('Reservoir Output File Name', 'District Heating Demand File Name', 'Temperature File Name'):
+            entry = model.InputParameters.get(name)
+            if entry is not None:
+                entry.sValue = str(Path(args.Input_file).parent / entry.sValue)
         model.read_parameters(default_output_path=Path.cwd())
         for name in model.outputs.filepath_parameter_names:
             parameter = model.outputs.ParameterDict[name]
@@ -254,18 +259,18 @@ def _case_row(case_id, seed, input_values, outputs, args, python_path, counts):
         model.Calculate(calculate_reservoir=reservoir_step)
         counts['economic_evaluations'] += 1
         model.outputs.PrintOutputs(model)
-    elif args.Code_File.endswith('HIP_RA.py'):
+    elif Path(args.Code_File) == builtin_root / 'hip_ra' / 'HIP_RA.py':
         hip_ra_client: HipRaClient = HipRaClient()
         result: HipRaResult = hip_ra_client.get_hip_ra_result(
             HipRaInputParameters(file_path_or_params_dict=Path(tmp_input_file))
         )
-        shutil.copyfile(result.output_file_path, tmp_output_file)
-    elif args.Code_File.endswith('hip_ra_x.py'):
+        shutil.move(result.output_file_path, tmp_output_file)
+    elif Path(args.Code_File) == builtin_root / 'hip_ra_x' / 'hip_ra_x.py':
         hip_ra_x_client: HipRaXClient = HipRaXClient()
         result: HipRaResult = hip_ra_x_client.get_hip_ra_result(
             HipRaInputParameters(file_path_or_params_dict=Path(tmp_input_file))
         )
-        shutil.copyfile(result.output_file_path, tmp_output_file)
+        shutil.move(result.output_file_path, tmp_output_file)
     else:
         log.warning(
             f'Code file from args ({args.Code_File}) is not a known program, '
@@ -458,12 +463,20 @@ def main(command_line_args=None):
 
     if min(seed, retries) < 0 or iterations < 1:
         raise ValueError('Seed and retries must be nonnegative and iterations must be positive')
-    args.Code_File = str(Path(args.Code_File).resolve())
+    code = Path(args.Code_File)
+    # Accept the historical bare program names as well as explicit script paths.
+    if code.parent == Path() and not code.exists():
+        builtin_dirs = {'GEOPHIRESv3.py': 'geophires_x', 'HIP_RA.py': 'hip_ra', 'hip_ra_x.py': 'hip_ra_x'}
+        if code.name in builtin_dirs:
+            code = Path(__file__).resolve().parents[1] / builtin_dirs[code.name] / code
+    args.Code_File = str(code.resolve())
     args.Input_file = str(Path(args.Input_file).resolve())
     default_workers = min(2 if os.name == 'nt' else 4, os.cpu_count() or 1)
     workers = min(iterations, int(os.getenv('GEOPHIRES_MONTE_CARLO_MAX_WORKERS', default_workers)))
     if workers < 1:
         raise ValueError('GEOPHIRES_MONTE_CARLO_MAX_WORKERS must be positive')
+    if os.name == 'nt':
+        workers = min(workers, 61)  # ProcessPoolExecutor limit on Windows
     context = multiprocessing.get_context('spawn')
     cache_enabled = os.getenv('GEOPHIRES_MC_THERMAL_CACHE', '1') != '0'
     locks = [context.Lock() for _ in range(min(32, 2 * workers))] if cache_enabled else []

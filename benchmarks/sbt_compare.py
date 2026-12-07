@@ -94,4 +94,5 @@ if __name__ == '__main__':
             for key, value in data.items():
                 error = np.max(np.abs(reference[key] - value), initial=0.0)
                 print(f'{key}: max absolute difference {error:.5g}')
-                np.testing.assert_allclose(value, reference[key], atol=1e-6, rtol=1e-8)
+                rtol = 0 if key in ('fluid_offsets', 'wall_offsets', 'outlet') else 1e-8
+                np.testing.assert_allclose(value, reference[key], atol=1e-6, rtol=rtol)

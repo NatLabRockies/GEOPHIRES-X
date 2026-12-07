@@ -9,11 +9,18 @@ import numpy as np
 from geophires_x.OptionList import Configuration
 from geophires_x.OptionList import PlantType
 
-# All other resolved economics inputs participate in the key. Only fixed-operation
-# plants can exclude sale prices. A formula linking price to flow changes the key.
-SALE_PRICES = {
-    f'{when} {product} Sale Price' for when in ('Starting', 'Ending') for product in ('Electricity', 'Heat', 'Cooling')
-}
+# Fixed-operation SBT reads these plant properties and the economics reporting grid.
+# Downstream prices, financing and costs cannot change a resolved prescribed history.
+PLANT_INPUTS = (
+    'rho_fluid',
+    'cp_fluid',
+    'mu_fluid',
+    'k_fluid',
+    'pump_efficiency',
+    'plant_lifetime',
+    'plant_type',
+    'enduse_option',
+)
 FIELDS = (
     'depth',
     'averagegradient',
@@ -55,12 +62,16 @@ def thermal_key(model, profiles):
         raise TypeError(type(value).__name__)
 
     entries = []
-    for part in components:
-        for name, param in part.ParameterDict.items():
-            if part is model.economics and name in SALE_PRICES:
-                continue
-            value = profiles.get(name, param.value)
-            entries.append((type(part).__name__, name, value, str(param.CurrentUnits), param.Provided))
+    groups = (
+        (model.reserv, model.reserv.ParameterDict.values()),
+        (model.wellbores, model.wellbores.ParameterDict.values()),
+        (model.surfaceplant, [getattr(model.surfaceplant, field) for field in PLANT_INPUTS]),
+        (model.economics, [model.economics.timestepsperyear]),
+    )
+    for part, parameters in groups:
+        for param in parameters:
+            value = profiles.get(param.Name, param.value)
+            entries.append((type(part).__name__, param.Name, value, str(param.CurrentUnits), param.Provided))
     try:
         payload = json.dumps(entries, default=encode, sort_keys=True).encode()
     except TypeError:

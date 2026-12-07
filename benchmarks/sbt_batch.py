@@ -91,6 +91,7 @@ def main():
             'valid_per_hour': 3600 * valid / elapsed,
             'peak_tree_rss_MiB': peak / 2**20,
             'solves': sum(c['thermal_solves'] for c in cases),
+            'economic_evaluations': sum(c['economic_evaluations'] for c in cases),
             'case_rows_sha256': hashlib.sha256('\n'.join(rows).encode()).hexdigest(),
         }
         (directory / 'metrics.json').write_text(json.dumps(metrics, indent=2))

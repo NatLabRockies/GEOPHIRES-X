@@ -3,7 +3,7 @@ from functools import lru_cache
 
 import numpy as np
 import pandas as pd
-from scipy.special import erf, erfc, jv, yv, exp1, expi
+from scipy.special import erf, erfc, exp1, expi
 from scipy.interpolate import interp1d
 from scipy.integrate import trapezoid
 import scipy.io as sio
@@ -19,7 +19,7 @@ from .NumpyUtils import np_trapz
 from .OptionList import FlowrateModel, InjectionTemperatureModel, Configuration, WorkingFluid
 from .Parameter import intParameter, floatParameter, OutputParameter, ReadParameter, strParameter, boolParameter
 from .Reservoir import Reservoir
-from .SBTLinearSolver import cylinder_response, solve_step, solver_method
+from .SBTLinearSolver import bessel_denominator, cylinder_response, solve_step, solver_method
 from .SBTHydraulics import balance_loop, upstream_weights
 from .Units import *
 from functools import lru_cache
@@ -930,12 +930,12 @@ class SBTReservoir(CylindricalReservoir):
                                         NoArgumentsInfCylIntegration)
         besselcylinderresult = np.zeros(NoArgumentsInfCylIntegration)
 
+        denominator = bessel_denominator(deltazbessel)
         for i in range(len(argumentbesselvec)):
             argumentbessel = argumentbesselvec[i]
             besselcylinderresult[i] = (2 / self.krock.value / np.pi ** 3 *
                                        trapezoid((1 - np.exp(-deltazbessel ** 2 * argumentbessel)) /
-                                                 (deltazbessel ** 3 * (
-                                                         jv(1, deltazbessel) ** 2 + yv(1, deltazbessel) ** 2)),
+                                                 denominator,
                                                  deltazbessel))
 
         # Optional: Uncomment the lines below to plot the results
@@ -970,12 +970,12 @@ class SBTReservoir(CylindricalReservoir):
                                                NoArgumentsInfCylIntegration)
         besselcylinderresult_boiler = np.zeros(NoArgumentsInfCylIntegration)
 
+        denominator = bessel_denominator(deltazbessel)
         for i in range(len(argumentbesselvec_boiler)):
             argumentbessel = argumentbesselvec_boiler[i]
             besselcylinderresult_boiler[i] = (2 / k_m_boiler / np.pi ** 3 *
                                               trapezoid((1 - np.exp(-deltazbessel ** 2 * argumentbessel)) /
-                                                        (deltazbessel ** 3 * (
-                                                                jv(1, deltazbessel) ** 2 + yv(1, deltazbessel) ** 2)),
+                                                        denominator,
                                                         deltazbessel))
 
         # Optional: Uncomment the lines below to plot the results

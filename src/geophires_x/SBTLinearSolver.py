@@ -1,5 +1,6 @@
 """Assemble and solve the three equations per SBT element in their original ordering."""
 import os
+from functools import lru_cache
 
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -9,8 +10,22 @@ from scipy.special import jv, yv
 from .NumpyUtils import np_trapz
 
 
+@lru_cache(maxsize=5)
+def _bessel_denominator(dtype, grid_bytes):
+    # The five accuracy levels use distinct float grids. Cache by contents so
+    # a grid with different endpoints or precision cannot alias another one.
+    grid = np.frombuffer(grid_bytes, dtype=dtype)
+    result = grid**3 * (jv(1, grid)**2 + yv(1, grid)**2)
+    result.flags.writeable = False
+    return result
+
+
+def bessel_denominator(grid):
+    return _bessel_denominator(grid.dtype.str, grid.tobytes())
+
+
 def cylinder_response(arguments, grid, conductivity):
-    denominator = grid**3 * (jv(1, grid)**2 + yv(1, grid)**2)
+    denominator = bessel_denominator(grid)
     squared_grid = grid**2
     return np.array([2 / (conductivity * np.pi**3) * np_trapz(
         (1 - np.exp(-squared_grid * argument)) / denominator, grid) for argument in arguments])

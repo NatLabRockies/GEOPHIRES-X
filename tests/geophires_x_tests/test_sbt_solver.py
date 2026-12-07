@@ -1,6 +1,8 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 from scipy.special import jv
@@ -60,3 +62,18 @@ class JunctionTest(unittest.TestCase):
         for method in ['dense', 'sparse']:
             with self.assertRaisesRegex(np.linalg.LinAlgError, 'SBT linear system'):
                 solve_step(1.0, 1.0, rates, up, rates * 0, rates * 0, np.zeros_like(up), rates, 20.0, rates, method)
+
+    def test_cooling_energy_dense_sparse(self):
+        fixture = Path(__file__).resolve().parents[2] / 'benchmarks/rice_sbt.txt'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'chiller.txt'
+            path.write_text(fixture.read_text() + '\nPower Plant Type, 5\nPlant Lifetime, 1\n')
+            results = []
+            for method in ('dense', 'sparse'):
+                with patch.dict(os.environ, GEOPHIRES_SBT_SOLVER=method):
+                    model = Model(False, path)
+                    model.read_parameters()
+                    model.Calculate()
+                    results.append(model.surfaceplant.cooling_kWh_Produced.value)
+            self.assertGreater(max(results[0]), 0)
+            np.testing.assert_allclose(results[0], results[1], rtol=1e-8, atol=1e-6)
