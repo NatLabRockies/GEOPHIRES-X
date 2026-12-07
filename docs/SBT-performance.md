@@ -35,7 +35,7 @@ Pumping tests cover laminar and turbulent friction, signed gravity, a naturally 
 
 ## Solver performance and equivalence
 
-With 330 Rice elements there are 990 unknowns. The first measured matrix had 2,650 nonzeros. Four later samples had 2,698 each. The active thermal neighbours and upwind connections determine the count. The solver constructs coefficient indices and values, converts COO to CSC, orders and factors with SciPy SuperLU, solves, and checks a componentwise backward residual. Timings include these operations and fresh numeric factors for each step. The dense option uses NumPy LU. Auto selects sparse at 384 or more unknowns and less than 20% coefficient density. The size crossover was measured on one host. The density guard limits application to sparse systems.
+With 330 Rice elements there are 990 unknowns. The first measured matrix had 2,650 nonzeros. Four later samples had 2,698 each. The active thermal neighbours and upwind connections determine the count. The solver constructs coefficient indices and values, converts COO to CSC, orders and factors with SciPy SuperLU, solves, and checks a componentwise backward residual. Timings include these operations and fresh numeric factors for each step. The dense option uses NumPy LU. Auto selects sparse at 384 or more unknowns and less than 20% coefficient density. The size crossover was measured on one host. A Windows sweep at 0.1%, 10%, 50% and 100% thermal-response-block density favoured dense at 64 elements for the first three densities. Sparse won all four at 128 and 330 elements. For a fully populated response block at 330 elements, the full assembly, solve and residual took median 87.62 ms dense and 39.09 ms sparse. The 20% guard refers to the entire three-equation matrix.
 
 | Environment | Full model dense → sparse, s | All linear steps dense → sparse, s |
 | --- | ---: | ---: |
@@ -60,15 +60,15 @@ Initial Windows baseline, median of three with min–max in parentheses. Cold ti
 | SBT Lo T | 9.33 (8.18–9.61) | 5.07 (4.79–5.26) |
 | SBT Hi T | 27.57 (24.90–32.08) | 24.06 (22.02–24.84) |
 
-In a subsequent before/after series with competing local work the median cold/warm pairs were 7.38/2.53 → 8.51/2.42 s for the conventional control, 12.33/6.43 → 11.70/5.36 s for Lo T, and 34.70/27.15 → 37.08/33.11 s for Hi T. A second series alternating revisions three times measured median warm Lo T 10.16 ? 7.62 s and Hi T 44.56 ? 35.87 s. The final finite-line geometry revision measured the following times under concurrent load.
+The last paired measurement alternated the starting revision and final solver after the local full suite had finished. Each entry is a median of three with min?max wall seconds. The conventional control also improved, so the SBT numbers include machine timing variability. With overlapping benchmarks an earlier series measured Hi T warm at 27.15 s before and 33.11 s after. Neither series should be treated as a platform-wide speed guarantee.
 
-| Input | Final cold, s | Final warm, s |
-| --- | ---: | ---: |
-| Conventional example1 | 11.21 (9.76?11.37) | 3.01 (2.70?3.06) |
-| SBT Lo T | 11.32 (11.14?12.49) | 5.14 (4.91?5.78) |
-| SBT Hi T | 39.82 (33.57?40.89) | 33.52 (24.53?34.68) |
+| Input | Cold before | Cold after | Warm before | Warm after |
+| --- | ---: | ---: | ---: | ---: |
+| Conventional example1 | 13.03 (12.99?14.50) | 11.08 (10.48?11.08) | 3.26 (3.07?3.44) | 2.96 (2.36?3.25) |
+| SBT Lo T | 19.57 (18.15?20.81) | 12.75 (12.31?15.16) | 10.19 (9.92?15.50) | 4.91 (4.61?6.45) |
+| SBT Hi T | 63.85 (56.58?76.09) | 34.61 (28.08?35.64) | 51.12 (46.82?55.74) | 26.02 (21.55?28.79) |
 
-The conventional control also varied substantially with machine load. Use the within-run dense/sparse comparisons for the Rice speed estimate.
+On the final code, single hosted Rice runs took 5.706/2.670 s dense/sparse on Windows x64, 3.431/1.500 s on Linux x64 and 3.343/1.261 s on macOS arm64. Each runner passed 18 targeted tests and 10 subtests. [Final three-platform validation](https://github.com/malcolm-BSD/GEOPHIRES-X/actions/runs/47723703861) · [Full repository build at 5f426837](https://github.com/malcolm-BSD/GEOPHIRES-X/actions/runs/47723703821)
 
 ## Monte Carlo
 
@@ -86,7 +86,7 @@ Windows measurements used seed 25993. Price-only sampled starting heat sale pric
 | Mixed, cached, 3 runs | 2 × 1 | 8 | 8 | 48.50 (48.18–60.55) | 594 | 756–758 |
 | Geometry, cached, 3 runs | 2 × 1 | 8 | 8 | 76.76 (64.83–76.76) | 375 | 752–770 |
 
-All 500 ordered output rows and inputs matched between cached and uncached runs, SHA-256 `7671233a700fae2e297c44c35f17b972ae7acc33cd2e50b4aa7b99e59dcde098`. A separate instrumented run recorded one solve, 500 economic evaluations and the same hash in 38.95 s. All three final cached runs also recorded 500 economic evaluations and the same hash. Independent uncached mixed and geometry runs took 34.44 and 29.23 s respectively. Both had eight solves, eight economic evaluations and identical case rows to their cached counterparts. Thus these studies demonstrate correct misses, with no measured reuse benefit. Eight price-only draws at 1 × 1, 2 × 1 and 2 × 2 gave median times of 26.01, 26.44 and 26.35 s respectively and identical rows. The 500-case throughput measurements are local Windows measurements.
+All 500 ordered output rows and inputs matched between cached and uncached runs, SHA-256 `7671233a700fae2e297c44c35f17b972ae7acc33cd2e50b4aa7b99e59dcde098`. A separate instrumented run recorded one solve, 500 economic evaluations and the same hash in 38.95 s. All three final cached runs also recorded 500 economic evaluations and the same hash. A separate fresh wheel installation reproduced that hash through the public Python client, recording one solve and 500 economic evaluations. Independent uncached mixed and geometry runs took 34.44 and 29.23 s respectively. Both had eight solves, eight economic evaluations and identical case rows to their cached counterparts. Thus these studies demonstrate correct misses, with no measured reuse benefit. Eight price-only draws at 1 × 1, 2 × 1 and 2 × 2 gave median times of 26.01, 26.44 and 26.35 s respectively and identical rows. The 500-case throughput measurements are local Windows measurements.
 
 ## Reproduction
 
