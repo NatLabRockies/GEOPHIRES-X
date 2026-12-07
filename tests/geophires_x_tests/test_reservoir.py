@@ -7,10 +7,12 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from mpmath import mp
 from pint.facets.plain import PlainQuantity
 
 from geophires_x.GeoPHIRESUtils import static_pressure_MPa
 from geophires_x.Model import Model
+from geophires_x.MPFReservoir import _TrajectoryStehfest
 
 # noinspection PyProtectedMember
 from geophires_x.Reservoir import _MAX_ALLOWED_FRACTURES
@@ -23,6 +25,20 @@ from tests.base_test_case import BaseTestCase
 
 
 class ReservoirTestCase(BaseTestCase):
+
+    def test_stehfest_matches_reference_across_times_and_precisions(self):
+        ctx = mp.clone()
+        rule = _TrajectoryStehfest(ctx)
+        for precision in (8, 15, 24):
+            with ctx.workdps(precision):
+                for time in (1, 3):
+
+                    def transform(s):
+                        return 1 / (s + 2)
+
+                    expected = ctx.invertlaplace(transform, time, method='stehfest')
+                    actual = ctx.invertlaplace(transform, time, method=lambda context: rule)
+                    self.assertEqual(actual, expected)
 
     def test_lithostatic_pressure(self):
         p = static_pressure_MPa(2700, 3000)

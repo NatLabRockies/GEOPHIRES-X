@@ -29,7 +29,7 @@ Production Well Diameter, 8.5
 Injection Well Diameter, 8.5
 Nonvertical Wellbore Diameter, 0.216
 Production Flow Rate per Well, 80
-Reservoir Impedance, 1E-4, there is very little impedance in an AGS system
+Reservoir Impedance, 1E-4, legacy formation impedance is ignored for sealed SBT loops
 Multilaterals Cased, False
 
 ****************Surface plant************

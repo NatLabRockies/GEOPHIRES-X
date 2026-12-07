@@ -3,7 +3,7 @@ from functools import lru_cache
 
 import numpy as np
 import pandas as pd
-from scipy.special import erf, erfc, jv, yv, exp1, expi
+from scipy.special import erf, erfc, exp1, expi
 from scipy.interpolate import interp1d
 from scipy.integrate import trapezoid
 import scipy.io as sio
@@ -13,11 +13,14 @@ import CoolProp.CoolProp as CP
 
 import geophires_x.Model as Model
 from .CylindricalReservoir import CylindricalReservoir
+from .GeoPHIRESUtils import number_of_time_steps
 from .MatplotlibUtils import plt_show
 from .NumpyUtils import np_trapz
-from .OptionList import FlowrateModel, InjectionTemperatureModel, Configuration
+from .OptionList import FlowrateModel, InjectionTemperatureModel, Configuration, WorkingFluid
 from .Parameter import intParameter, floatParameter, OutputParameter, ReadParameter, strParameter, boolParameter
 from .Reservoir import Reservoir
+from .SBTLinearSolver import bessel_denominator, cylinder_response, solve_step, solver_method
+from .SBTHydraulics import balance_loop, upstream_weights
 from .Units import *
 from functools import lru_cache
 
@@ -530,7 +533,7 @@ class SBTReservoir(CylindricalReservoir):
             UnitType=Units.NONE,
             ErrMessage="assume constant user-provided flowrate (1)",
             ToolTipText="Must be 1 or 2. '1' means the user provides a constant mass flow rate. "
-                        "'1' means the user provides an excel file with a mass flow rate profile."
+                        "'2' means the user provides an Excel file with a mass flow rate profile."
         )
         self.flow_rate_file = self.ParameterDict[self.flow_rate_file.Name] = strParameter(
             "Flowrate File",
@@ -546,7 +549,7 @@ class SBTReservoir(CylindricalReservoir):
             UnitType=Units.NONE,
             ErrMessage="assume constant user-provided injection temperature (1)",
             ToolTipText="Must be 1 or 2. '1' means the user provides a constant injection temperature. "
-                        "'1' means the user provides an excel file with an injection temperature profile."
+                        "'2' means the user provides an Excel file with an injection temperature profile."
         )
         self.injection_temperature_file = self.ParameterDict[self.injection_temperature_file.Name] = strParameter(
             "Injection Temperature File",
@@ -558,7 +561,7 @@ class SBTReservoir(CylindricalReservoir):
         self.SBTAccuracyDesired = self.ParameterDict[self.SBTAccuracyDesired.Name] = intParameter(
             "SBT Accuracy Desired",
             DefaultValue=1,
-            AllowableRange=[1, 5],
+            AllowableRange=[1, 2, 3, 4, 5],
             UnitType=Units.NONE,
             ErrMessage="assume default SBT accuracy desired (1)",
             ToolTipText="Must be 1, 2, 3, 4 or 5 with 1 lowest accuracy and 5 highest accuracy. "
@@ -704,7 +707,7 @@ class SBTReservoir(CylindricalReservoir):
         elif model.wellbores.Configuration.value == Configuration.COAXIAL:
             self.Calculate_Coaxial(model)
         else:
-            return
+            raise ValueError(f'Unsupported SBT well geometry: {model.wellbores.Configuration.value}')
         model.logger.info(f'complete {str(__class__)}: {sys._getframe().f_code.co_name}')
 
 
@@ -927,12 +930,12 @@ class SBTReservoir(CylindricalReservoir):
                                         NoArgumentsInfCylIntegration)
         besselcylinderresult = np.zeros(NoArgumentsInfCylIntegration)
 
+        denominator = bessel_denominator(deltazbessel)
         for i in range(len(argumentbesselvec)):
             argumentbessel = argumentbesselvec[i]
             besselcylinderresult[i] = (2 / self.krock.value / np.pi ** 3 *
                                        trapezoid((1 - np.exp(-deltazbessel ** 2 * argumentbessel)) /
-                                                 (deltazbessel ** 3 * (
-                                                         jv(1, deltazbessel) ** 2 + yv(1, deltazbessel) ** 2)),
+                                                 denominator,
                                                  deltazbessel))
 
         # Optional: Uncomment the lines below to plot the results
@@ -967,12 +970,12 @@ class SBTReservoir(CylindricalReservoir):
                                                NoArgumentsInfCylIntegration)
         besselcylinderresult_boiler = np.zeros(NoArgumentsInfCylIntegration)
 
+        denominator = bessel_denominator(deltazbessel)
         for i in range(len(argumentbesselvec_boiler)):
             argumentbessel = argumentbesselvec_boiler[i]
             besselcylinderresult_boiler[i] = (2 / k_m_boiler / np.pi ** 3 *
                                               trapezoid((1 - np.exp(-deltazbessel ** 2 * argumentbessel)) /
-                                                        (deltazbessel ** 3 * (
-                                                                jv(1, deltazbessel) ** 2 + yv(1, deltazbessel) ** 2)),
+                                                        denominator,
                                                         deltazbessel))
 
         # Optional: Uncomment the lines below to plot the results
@@ -1463,8 +1466,6 @@ class SBTReservoir(CylindricalReservoir):
 
         model.logger.info(f'complete {str(__class__)}: {sys._getframe().f_code.co_name}')
 
-    @lru_cache(maxsize=1024)
-    #@profile
     def Calculate_Uloop(self, model):
         """
         Calculate the U-loop version of the SBT model
@@ -1473,9 +1474,12 @@ class SBTReservoir(CylindricalReservoir):
         self.averagegradient.value = np.average(self.gradient.value[0:self.numseg.value])
         self.Trock.value = self.Tsurf.value + (self.averagegradient.value * model.wellbores.lateral_endpoint_depth.value)
 
-        lateralflowallocation = []
-        for i in range(model.wellbores.numnonverticalsections.value):
-            lateralflowallocation.append(1 / model.wellbores.numnonverticalsections.value)
+        wells = model.wellbores
+        if wells.nprod.value != wells.ninj.value:
+            raise ValueError('SBT closed loops require one injection well per production well')
+        if wells.Fluid.value not in (WorkingFluid.WATER, WorkingFluid.WATER.int_value):
+            raise ValueError('SBT closed-loop hydraulics require water as the heat transfer fluid')
+        n_branches = wells.numnonverticalsections.value
 
         # interpolate time steps - but consider ignoring the first step.
         # simulation times [s] (must start with 0; to obtain smooth results,
@@ -1490,6 +1494,7 @@ class SBTReservoir(CylindricalReservoir):
             np.log10(end_time),
             75
         )
+        times_3[-1] = end_time
         year_times = np.arange(
             1,
             model.surfaceplant.plant_lifetime.value + 1
@@ -1498,8 +1503,6 @@ class SBTReservoir(CylindricalReservoir):
             np.concatenate([times_1, times_2, times_3, year_times])
         )
         # print("Total steps:", len(times))
-        timeslist = times.astype(float).tolist()
-        # print(timeslist)
         # initial_time_interval = initial_times[1] - initial_times[0]
         # final_start = self.initial_final_timestep_transition.value + initial_time_interval
         # final_times = np.logspace(np.log10(final_start), np.log10(model.surfaceplant.plant_lifetime.value * 365 * 24 * 3600), int(self.final_timestep_count.value))
@@ -1566,9 +1569,13 @@ class SBTReservoir(CylindricalReservoir):
         interconnections = np.cumsum(interconnections)
 
         # radiusvector stores radius of each element in a vector [m]
-        radiusvector = np.concatenate([np.ones(len(xinj) + len(xprod) - 2) * (model.wellbores.prodwelldiam.quantity().to('m').magnitude / 2), np.ones(model.wellbores.numnonverticalsections.value * len(xlat) - model.wellbores.numnonverticalsections.value) * (model.wellbores.nonverticalwellborediameter.quantity().to('m').magnitude / 2.0)])
-        Dvector = radiusvector * 2  # Diameter of each element [m]
-        lateralflowallocation = lateralflowallocation / np.sum(lateralflowallocation)  # Ensure the sum equals 1
+        n_inj, n_prod, n_lateral = len(xinj) - 1, len(xprod) - 1, len(xlat) - 1
+        Dvector = np.repeat([wells.injwelldiam.quantity().to('m').magnitude,
+                             wells.prodwelldiam.quantity().to('m').magnitude,
+                             wells.nonverticalwellborediameter.quantity().to('m').magnitude],
+                            [n_inj, n_prod, n_branches * n_lateral])
+        radiusvector = Dvector / 2
+        elevation_change = np.delete(np.diff(z), interconnections - 1)
 
         Deltaz = np.sqrt((x[1:] - x[:-1]) ** 2 + (y[1:] - y[:-1]) ** 2 + (z[1:] - z[:-1]) ** 2)  # Length of each segment [m]
         Deltaz = np.delete(Deltaz, interconnections - 1)  # Removes the phantom elements due to duplicate coordinates
@@ -1617,87 +1624,28 @@ class SBTReservoir(CylindricalReservoir):
                 model.logger.info(f'Complete {str(__name__)}: {sys._getframe().f_code.co_name}')
                 raise ValueError(msg)
 
-        if len(lateralflowallocation) != model.wellbores.numnonverticalsections.value:
-            msg = 'Error: Length of array "lateralflowallocation" does not match the number of laterals'
-            print(f'{msg}')
-            model.logger.fatal(msg)
-            model.logger.info(f'Complete {str(__name__)}: {sys._getframe().f_code.co_name}')
-            raise ValueError(msg)
+        # Include operating profile breakpoints so a shut-in or restart occurs at its specified time.
+        def read_profile(filename):
+            data = pd.read_excel(filename).iloc[:, :2].to_numpy(dtype=float)
+            if (len(data) < 2 or not np.all(np.isfinite(data)) or data[0, 0] != 0
+                    or abs(data[-1, 0] - end_time) > 1e-5 or np.any(np.diff(data[:, 0]) <= 0)):
+                raise ValueError('SBT operating profiles require increasing times from 0 to plant lifetime in seconds')
+            data[-1, 0] = end_time
+            return data.T
 
-        # Read injection temperature profile if provided
-        Tinstore = [0] * len(times)
-        if self.injection_temperature_model == 2:
-            # User has provided injection temperature in an Excel spreadsheet.
-            num = pd.read_excel(self.injection_temperature_file.value)
-            Tintimearray = np.array(num.iloc[:, 0])
-            Tintemperaturearray = np.array(num.iloc[:, 1])
-            # Quality control
-            if len(Tintimearray) < 2:
-                msg = 'Error: Provided injection temperature profile should have at least 2 values'
-                print(f'{msg}')
-                model.logger.fatal(msg)
-                model.logger.info(f'Complete {str(__name__)}: {sys._getframe().f_code.co_name}')
-                raise ValueError(msg)
-
-            if Tintimearray[0] != 0:
-                msg = 'Error: First time value in the user-provided injection temperature profile does not equal 0 s'
-                print(f'{msg}')
-                model.logger.fatal(msg)
-                model.logger.info(f'Complete {str(__name__)}: {sys._getframe().f_code.co_name}')
-                raise ValueError(msg)
-
-            if abs(Tintimearray[-1] - times[-1]) > 10e-6:
-                msg = 'Error: Last time value in the user-provided injection temperature profile does not equal the final value in the "times" array'
-                print(f'{msg}')
-                model.logger.fatal(msg)
-                model.logger.info(f'Complete {str(__name__)}: {sys._getframe().f_code.co_name}')
-                raise ValueError(msg)
-
-            else:
-                # Ensure final time values "exactly" match to prevent interpolation issues at the final time step
-                Tintimearray[-1] = times[-1]
-            Tinstore[0] = Tintemperaturearray[0]
-        else:
-            Tinstore[0] = model.wellbores.Tinj.value
-
-        # The value for m used at each time step is stored in this array (is either constant or interpolated from a user-provided mass flow rate profile)
-        mstore = np.zeros(len(times))
-
-        # User has provided mass flow rate in an Excel spreadsheet.
-        if self.flow_rate_model.value == 2:
-            data = pd.read_excel(self.flow_rate_file.value)
-            mtimearray = data.iloc[:, 0].values  # This array has the times provided by the user
-            mflowratearray = data.iloc[:, 1].values  # This array has the injection temperatures provided by the user
-
-            # Quality control
-            if len(mtimearray) < 2:
-                msg = 'Error: Provided flow rate profile should have at least 2 values'
-                print(f'{msg}')
-                model.logger.fatal(msg)
-                model.logger.info(f'Complete {str(__name__)}: {sys._getframe().f_code.co_name}')
-                raise ValueError(msg)
-
-            if mtimearray[0] != 0:
-                msg = 'Error: First time value in user-provided flow rate profile does not equal to 0 s'
-                print(f'{msg}')
-                model.logger.fatal(msg)
-                model.logger.info(f'Complete {str(__name__)}: {sys._getframe().f_code.co_name}')
-                raise ValueError(msg)
-
-            if abs(mtimearray[-1] - times[-1]) > 10e-6:
-                msg = 'Error: Last time value in user-provided flow rate profile does not equal to final value in "times" array'
-                print(f'{msg}')
-                model.logger.fatal(msg)
-                model.logger.info(f'Complete {str(__name__)}: {sys._getframe().f_code.co_name}')
-                raise ValueError(msg)
-
-            else:
-                # Ensure final time values "exactly" match to prevent interpolation issues at the final time step
-                mtimearray[-1] = times[-1]
-
-            mstore[0] = mflowratearray[0]
-        else:
-            mstore[0] = model.wellbores.prodwellflowrate.value
+        flow_profile = temperature_profile = None
+        if self.flow_rate_model.value == FlowrateModel.FILE_SUPPLIED:
+            flow_profile = read_profile(self.flow_rate_file.value)
+            if np.any(flow_profile[1] < 0):
+                raise ValueError('SBT prescribed circulation flow must be nonnegative')
+            times = np.union1d(times, flow_profile[0])
+        if self.injection_temperature_model.value == InjectionTemperatureModel.FILE_SUPPLIED:
+            temperature_profile = read_profile(self.injection_temperature_file.value)
+            times = np.union1d(times, temperature_profile[0])
+        mstore = (np.full_like(times, wells.prodwellflowrate.value) if flow_profile is None
+                  else np.interp(times, *flow_profile))
+        Tinstore = (np.full_like(times, wells.Tinj.value) if temperature_profile is None
+                    else np.interp(times, *temperature_profile))
 
         # assume default values
         NoArgumentsFinitePipeCorrection = 25
@@ -1775,10 +1723,7 @@ class SBTReservoir(CylindricalReservoir):
         besselmaxarg = alpha_m * timeforlinesource / min(radiusvector)**2
         deltazbessel = np.logspace(-10, 8, NoDiscrInfCylIntegration)
         argumentbesselvec = np.logspace(np.log10(besselminarg) - 0.5, np.log10(besselmaxarg) + 0.5, NoArgumentsInfCylIntegration)
-        besselcylinderresult = np.zeros(NoArgumentsInfCylIntegration)
-
-        for i, argumentbessel in enumerate(argumentbesselvec):
-            besselcylinderresult[i] = 2 / (self.krock.value * np.pi**3) * np_trapz((1 - np.exp(-deltazbessel**2 * argumentbessel)) / (deltazbessel**3 * (jv(1, deltazbessel)**2 + yv(1, deltazbessel)**2)), deltazbessel)
+        besselcylinderresult = cylinder_response(argumentbesselvec, deltazbessel, self.krock.value)
 
         N = len(Deltaz)  # Number of elements
         elementcenters = 0.5 * np.column_stack((x[1:], y[1:], z[1:])) + 0.5 * np.column_stack((x[:-1], y[:-1], z[:-1]))  # Matrix that stores the mid point coordinates of each element
@@ -1788,12 +1733,6 @@ class SBTReservoir(CylindricalReservoir):
 
         for i in range(N):
             SMatrix[i, :] = np.sqrt((elementcenters[i, 0] - elementcenters[:, 0])**2 + (elementcenters[i, 1] - elementcenters[:, 1])**2 + (elementcenters[i, 2] - elementcenters[:, 2])**2)
-
-        SoverL = np.zeros((N, N))  # Initializes the ratio of spacing to element length matrix
-
-        for i in range(N):
-             SMatrix[i, :] = np.sqrt((elementcenters[i, 0] - elementcenters[:, 0])**2 + (elementcenters[i, 1] - elementcenters[:, 1])**2 + (elementcenters[i, 2] - elementcenters[:, 2])**2)
-        SoverL[i, :] = SMatrix[i, :] / Deltaz[i]
 
         SortedIndices = np.argsort(SMatrix, axis=1, kind = 'stable') # Getting the indices of the sorted elements
         SMatrixSorted = np.take_along_axis(SMatrix, SortedIndices, axis=1)  # Sorting the spacing matrix
@@ -1806,19 +1745,6 @@ class SBTReservoir(CylindricalReservoir):
         midpointsy = elementcenters[:, 1]  # y-coordinate of center of each element [m]
         midpointsz = elementcenters[:, 2]  # z-coordinate of center of each element [m]
         BBinitial = self.Tsurf.value - (self.gradient1.value / 1000.0) * midpointsz  # Initial temperature at center of each element [degC]
-
-        previouswaterelements = np.zeros(N)
-        previouswaterelements[0:] = np.arange(-1,N-1)
-
-        for i in range(model.wellbores.numnonverticalsections.value ):
-            previouswaterelements[interconnections[i + 1] - i-1] = len(xinj) - 2
-
-        previouswaterelements[len(xinj) - 1] = 0
-
-        lateralendpoints = []
-        for i in range(1,model.wellbores.numnonverticalsections.value +1):
-            lateralendpoints.append(len(xinj) - 2 + len(xprod) - 1 + i * ((xlat[:, 0]).size- 1))
-        lateralendpoints = np.array(lateralendpoints)
 
         MaxSMatrixSorted = np.max(SMatrixSorted, axis=0)
 
@@ -1847,64 +1773,68 @@ class SBTReservoir(CylindricalReservoir):
         distributiony = np.delete(distributiony, interconnections, axis=0)
         distributionz = np.delete(distributionz, interconnections, axis=0)
 
+        quadrature_weights = np.ones(M + 1)
+        quadrature_weights[[0, -1]] = 0.5
+        # Neighbour rank is the outer index in the finite line-source pulse table.
+        # Compute only the distance rows that this trajectory can actually reference.
+        max_rank = int(max(lastneighbourtoconsider))
+        source_by_rank = SortedIndices[:, 1:max_rank + 1].T.ravel()
+
+        def segment_distance(receiver, source):
+            return np.sqrt((midpointsx[receiver, None] - distributionx[source])**2
+                           + (midpointsy[receiver, None] - distributiony[source])**2
+                           + (midpointsz[receiver, None] - distributionz[source])**2)
+
+        segment_distances = None
+        if source_by_rank.size * (M + 1) * Deltaz.itemsize <= 8 * 1024**2:
+            segment_distances = segment_distance(np.arange(source_by_rank.size) % N, source_by_rank)
+
         # Initialize SBT algorithm linear system of equation matrices
-        L = np.zeros((3 * N, 3 * N))                # Will store the "left-hand side" of the system of equations
-        R = np.zeros((3 * N, 1))                    # Will store the "right-hand side" of the system of equations
+        method = solver_method()
+        heat_coefficient = -4 / np.pi / Dvector**2 / model.surfaceplant.rho_fluid.value / model.surfaceplant.cp_fluid.value
         Q = np.zeros((N, len(times)))               # Initializes the heat pulse matrix, i.e., the heat pulse emitted by each element at each time step
         self.Tresoutput.value = np.zeros(len(times))              # Initializes the production temperatures array
         Twprevious = BBinitial                       # At time zero, the initial fluid temperature corresponds to the initial local rock temperature
         self.Tresoutput.value[0] = self.Tsurf.value                           # At time zero, the outlet temperature is the initial local fluid temperature at the surface, which corresponds to the surface temperature
-        TwMatrix = np.zeros((len(times), N))         # Initializes the matrix that holds the fluid temperature over time
-        TwMatrix[0, :] = Twprevious
+        charge_pa = wells.loop_charge_pressure.quantity().to('Pa').magnitude
+        property_pressure = charge_pa - 1000 * 9.81 * midpointsz
+        surface_loss_kpa = wells.surface_equipment_drop.quantity().to('kPa').magnitude
+        inlet_density = CP.PropsSI('D', 'T', Tinstore + 273.15, 'P', charge_pa, 'Water')
 
-        count = 0
+        if not np.all(np.isfinite(inlet_density)) or np.any(inlet_density <= 0):
+            raise ValueError('Invalid SBT pump inlet water density')
+
+        def hydraulics(temperatures, flow):
+            props = CP.PropsSI(['D', 'V'], 'T', temperatures + 273.15, 'P', property_pressure, 'Water')
+            if not np.all(np.isfinite(props)) or np.any(props <= 0):
+                raise ValueError('Invalid SBT circulating water properties at the specified temperature and pressure')
+            surface_loss = surface_loss_kpa * (flow / wells.prodwellflowrate.value) ** 2
+            return balance_loop(flow, Deltaz, elevation_change, Dvector, props[:, 0], props[:, 1],
+                                n_inj, n_prod, n_branches, surface_loss)
+
+        history = np.empty((len(times), 6))
+
+        def record_balance(index, balance):
+            history[index] = (balance.injection_kpa, balance.production_kpa, balance.lateral_kpa,
+                              balance.gravity_kpa, balance.total_kpa,
+                              balance.pumping_mw(mstore[index], inlet_density[index], model.surfaceplant.pump_efficiency.value))
+
+        balance = hydraulics(Twprevious, mstore[0])
+        record_balance(0, balance)
+        fluid = model.surfaceplant
         for i in range(1, len(times)):
-            count = count + 1
-            Deltat = times[i] - times[i - 1]  # Current time step size [s]
-
-            # If the user has provided an injection temperature profile, current value of model.wellbores.Tinj.value is calculated
-            if self.injection_temperature_model == 2:
-                model.wellbores.Tinj.value = np.interp(times[i], Tintimearray, Tintemperaturearray)
-            Tinstore[i] = model.wellbores.Tinj.value  # Value that is used for model.wellbores.Tinj.value at each time step gets stored for postprocessing purposes
-
-            # If the user has provided a flow rate profile, current value of model.wellbores.prodwellflowrate.value is calculated
-            if self.flow_rate_model.value == 2:
-                model.wellbores.prodwellflowrate.value = np.interp(times[i], mtimearray, mflowratearray)
-            mstore[i] = model.wellbores.prodwellflowrate.value  # Value that is used for model.wellbores.prodwellflowrate.value at each time step gets stored for postprocessing purposes
-
-            # Velocities and thermal resistances are calculated each time step as the flow rate is allowed to vary each time step
-            uvertical = model.wellbores.prodwellflowrate.value / model.surfaceplant.rho_fluid.value / (np.pi * (model.wellbores.prodwelldiam.quantity().to('m').magnitude / 2) ** 2)  # Fluid velocity in vertical injector and producer [m/s]
-            ulateral = model.wellbores.prodwellflowrate.value / model.surfaceplant.rho_fluid.value / (np.pi * (model.wellbores.nonverticalwellborediameter.quantity().to('m').magnitude / 2.0) ** 2) * lateralflowallocation  # Fluid velocity in each lateral [m/s]
-            uvector = np.hstack((uvertical * np.ones(len(xinj) + len(xprod) - 2)))
-
-            for dd in range(model.wellbores.numnonverticalsections.value ):
-                uvector = np.hstack((uvector, ulateral[dd] * np.ones(len(xlat[:, 0]) - 1)))
-
-            if model.wellbores.prodwellflowrate.value > 0.1:
-                Revertical = model.surfaceplant.rho_fluid.value * uvertical * (2 * (model.wellbores.prodwelldiam.quantity().to('m').magnitude / 2)) / model.surfaceplant.mu_fluid.value  # Fluid Reynolds number in injector and producer [-]
-                Nuvertical = 0.023 * Revertical ** (4 / 5) * Pr_f ** 0.4  # Nusselt Number in injector and producer (we assume turbulent flow) [-]
-            else:
-                Nuvertical = 1  # At low flow rates, we assume we are simulating the condition of well shut-in and set the Nusselt number to 1 (i.e., conduction only) [-]
-
-            hvertical = Nuvertical * model.surfaceplant.k_fluid.value / (2 * (model.wellbores.prodwelldiam.quantity().to('m').magnitude / 2))  # Heat transfer coefficient in injector and producer [W/m2/K]
-            Rtvertical = 1 / (np.pi * hvertical * 2 * (model.wellbores.prodwelldiam.quantity().to('m').magnitude / 2))  # Thermal resistance in injector and producer (open-hole assumed)
-
-            if model.wellbores.prodwellflowrate.value > 0.1:
-                Relateral = model.surfaceplant.rho_fluid.value * ulateral * (2 * (model.wellbores.nonverticalwellborediameter.quantity().to('m').magnitude / 2.0)) / model.surfaceplant.mu_fluid.value  # Fluid Reynolds number in lateral [-]
-                Nulateral = 0.023 * Relateral ** (4 / 5) * Pr_f ** 0.4  # Nusselt Number in lateral (we assume turbulent flow) [-]
-            else:
-                Nulateral = np.ones(model.wellbores.numnonverticalsections.value)  # At low flow rates, we assume we are simulating the condition of well shut-in and set the Nusselt number to 1 (i.e., conduction only) [-]
-
-            hlateral = Nulateral * model.surfaceplant.k_fluid.value / (2 * (model.wellbores.nonverticalwellborediameter.quantity().to('m').magnitude / 2.0))  # Heat transfer coefficient in lateral [W/m2/K]
-            Rtlateral = 1 / (np.pi * hlateral * 2 * (model.wellbores.nonverticalwellborediameter.quantity().to('m').magnitude / 2.0))  # Thermal resistance in lateral (open-hole assumed)
-
-            Rtvector = Rtvertical * np.ones(len(radiusvector))  # Store thermal resistance of each element in a vector
-
-            for dd in range(1, model.wellbores.numnonverticalsections.value + 1):
-                if dd < model.wellbores.numnonverticalsections.value:
-                    Rtvector[interconnections[dd] - dd : interconnections[dd + 1] - dd] = Rtlateral[dd - 1] * np.ones(len(xlat[:, 0]))
-                else:
-                    Rtvector[interconnections[dd] - model.wellbores.numnonverticalsections.value :] = Rtlateral[dd - 1] * np.ones(len(xlat[:, 0]) - 1)
+            Deltat = times[i] - times[i - 1]
+            # Explicit thermal/hydraulic coupling: advect with the previous temperature
+            # field at the current prescribed flow, then balance the updated field.
+            if mstore[i] != mstore[i - 1]:
+                balance = hydraulics(Twprevious, mstore[i])
+            element_flow = np.concatenate((np.full(n_inj + n_prod, mstore[i]),
+                                           np.repeat(np.abs(balance.branch_flows), n_lateral)))
+            uvector = element_flow / (fluid.rho_fluid.value * np.pi * radiusvector**2)
+            reynolds = fluid.rho_fluid.value * uvector * Dvector / fluid.mu_fluid.value
+            nusselt = np.where(reynolds > 0, np.maximum(1., 0.023 * reynolds**0.8 * Pr_f**0.4), 1.)
+            Rtvector = 1 / (np.pi * nusselt * fluid.k_fluid.value)
+            upstream = upstream_weights(n_inj, n_prod, n_lateral, balance.branch_flows, mstore[i])
 
             # CPCP (= Current pipe, current pulses)
             if alpha_m * Deltat / max(radiusvector)**2 > LimitCylinderModelRequired:
@@ -2008,12 +1938,10 @@ class SBTReservoir(CylindricalReservoir):
                 SMatrixRelevant = SMatrixSorted[:, 1 : int(lastneighbourtoconsider[i] + 1)]
                 SoverLRelevant = SoverLSorted[:, 1 : int(lastneighbourtoconsider[i]) + 1]
                 SortedIndicesRelevant = SortedIndices[:, 1 : int(lastneighbourtoconsider[i]) + 1]
-                maxtimeindexmatrix = alpha_m * np.ones((N * int(lastneighbourtoconsider[i]), 1)) * (times[i] - times[1:i]) / (SMatrixRelevant.ravel().reshape(-1,1) * np.ones((1,i-1)))**2
-
-                allindices = np.arange(N * int(lastneighbourtoconsider[i]) * (i - 1))
-                pipeheatcomesfrom = np.matmul(SortedIndicesRelevant.T.ravel().reshape(len(SortedIndicesRelevant.ravel()),1), np.ones((1,i - 1)))
-                pipeheatgoesto = np.arange(N).reshape(N,1) * np.ones((1, int(lastneighbourtoconsider[i])))
-                pipeheatgoesto = pipeheatgoesto.transpose().ravel().reshape(len(pipeheatgoesto.ravel()),1) * np.ones((1, i - 1))
+                pair_count = SortedIndicesRelevant.size
+                maxtimeindexmatrix = (alpha_m * (times[i] - times[1:i]) /
+                                      SMatrixRelevant.reshape(-1, 1)**2)
+                allindices = np.arange(pair_count * (i - 1))
                 # Delete everything smaller than LimitNPSpacingTime
                 indicestoneglect = np.where((maxtimeindexmatrix.transpose()).ravel() < LimitNPSpacingTime)[0]
 
@@ -2032,6 +1960,10 @@ class SBTReservoir(CylindricalReservoir):
                 remainingindices=np.delete(remainingindices,indicestotakeforpsSoverL)
 
                 NPOP = np.zeros((N * int(lastneighbourtoconsider[i]), i - 1))
+
+                if len(indicestotakeforpsFoS) or len(overallindicestotakeforpsSoverL):
+                    pipeheatcomesfrom = np.broadcast_to(SortedIndicesRelevant.T.reshape(-1, 1),
+                                                        (pair_count, i - 1))
 
                 # Use point source model when FoS is very large
                 if len(indicestotakeforpsFoS) > 0:
@@ -2061,92 +1993,39 @@ class SBTReservoir(CylindricalReservoir):
 
                 # Use finite line source model for remaining pipe segments
                 if len(remainingindices) > 0:
-                    deltatlinear1 = np.ones((N * int(lastneighbourtoconsider[i]), 1)) * (times[i] - times[1:i])
-                    deltatlinear1 = (deltatlinear1.transpose()).ravel()[remainingindices]
-                    deltatlinear2 = np.ones((N * int(lastneighbourtoconsider[i]), 1)) * (times[i] - times[0:i-1])
-                    deltatlinear2 = (deltatlinear2.transpose()).ravel()[remainingindices]
-                    deltazlinear = (pipeheatcomesfrom.T).ravel()[remainingindices]
-                    midpointstuff = (pipeheatgoesto.transpose()).ravel()[remainingindices]
-                    rultimate = np.sqrt(np.square((midpointsx[midpointstuff.astype(int)].reshape(len(midpointsx[midpointstuff.astype(int)]),1)*( np.ones((1, M + 1))) - distributionx[deltazlinear.astype(int),:])) +
-                                     np.square((midpointsy[midpointstuff.astype(int)].reshape(len(midpointsy[midpointstuff.astype(int)]),1)*( np.ones((1, M + 1))) - distributiony[deltazlinear.astype(int),:])) +
-                                     np.square((midpointsz[midpointstuff.astype(int)].reshape(len(midpointsz[midpointstuff.astype(int)]),1)*( np.ones((1, M + 1))) - distributionz[deltazlinear.astype(int),:])))
-                    NPOPfls = Deltaz[deltazlinear.astype(int)].reshape(len(Deltaz[deltazlinear.astype(int)]),1).T / M * np.sum((-erf(rultimate / np.sqrt(4 * alpha_m * np.ravel(deltatlinear2).reshape(len(np.ravel(deltatlinear2)),1)*np.ones((1, M + 1)))) + erf(rultimate / np.sqrt(4 * alpha_m * np.ravel(deltatlinear1).reshape(len(np.ravel(deltatlinear1)),1)*np.ones((1, M + 1))))) / (4 * np.pi * self.krock.value * rultimate) *  np.matmul((np.ones((len(remainingindices),1))),(np.concatenate((np.array([1/2]),np.ones(M - 1),np.array([1/2])))).reshape(-1,1).T), axis=1)
-                    NPOPfls = NPOPfls.T
-                    dimensions = NPOP.shape
-                    NPOP=NPOP.T.ravel()
-                    NPOP[remainingindices.reshape((len(remainingindices),1))] = NPOPfls
-                    NPOP = NPOP.reshape((dimensions[1],dimensions[0])).T
+                    lag, pair = np.divmod(remainingindices, pair_count)
+                    source = source_by_rank[pair]
+                    distance = (segment_distances[pair] if segment_distances is not None
+                                else segment_distance(pair % N, source))
+                    earlier = np.sqrt(4 * alpha_m * (times[i] - times[lag]))[:, None]
+                    later = np.sqrt(4 * alpha_m * (times[i] - times[lag + 1]))[:, None]
+                    influence = (-erf(distance / earlier) + erf(distance / later)) / (
+                        4 * np.pi * self.krock.value * distance)
+                    NPOP[pair, lag] = Deltaz[source] / M * np.sum(influence * quadrature_weights, axis=1)
 
             # Put everything together and calculate BB (= impact of all previous heat pulses from old neighbouring elements on current element at current time)
-                Qindicestotake = SortedIndicesRelevant.ravel().reshape((N * int(lastneighbourtoconsider[i]), 1))*np.ones((1,i-1)) + \
-                                np.ones((N * int(lastneighbourtoconsider[i]), 1)) * N * np.arange(i - 1)
-                Qindicestotake = Qindicestotake.astype(int)
-                Qlinear = Q.T.ravel()[Qindicestotake]
-                BBPS = NPOP * Qlinear
-                BBPS = np.sum(BBPS, axis=1)
-                BBPSindicestotake = np.arange(N).reshape((N, 1)) + N * np.arange(int(lastneighbourtoconsider[i])).reshape((1, int(lastneighbourtoconsider[i])))
-                BBPSMatrix = BBPS[BBPSindicestotake]
-                BB = np.sum(BBPSMatrix, axis=1)
+                neighbours = SortedIndicesRelevant.shape[1]
+                # Preserve the historical flattened Q lookup (time starts at column zero)
+                # and the Fortran ordering used to regroup pipe contributions.
+                Qlinear = Q[SortedIndicesRelevant.ravel(), :i-1]
+                BB = np.sum(np.sum(NPOP * Qlinear, axis=1).reshape(neighbours, N).T, axis=1)
 
             if i > 1:
                 BBCPOP = np.sum(CPOP * Q[:, 1:i], axis=1)
             else:
                 BBCPOP = np.zeros(N)
 
-            # Populate L and R for fluid heat balance for first element (which has the injection temperature specified)
-            L[0, 0] = 1 / Deltat + uvector[0] / Deltaz[0] * (self.percent_implicit.value) * 2
-            L[0, 2] = -4 / np.pi / Dvector[0]**2 / model.surfaceplant.rho_fluid.value / model.surfaceplant.cp_fluid.value
-            R[0, 0] = 1 / Deltat * Twprevious[0] + uvector[0] / Deltaz[0] * model.wellbores.Tinj.value * 2 - uvector[0] / Deltaz[0] * Twprevious[0] * (1 - self.percent_implicit.value) * 2
-
-            # Populate L and R for rock temperature equation for first element
-            L[1, 0] = 1
-            L[1, 1] = -1
-            L[1, 2] = Rtvector[0]
-            R[1, 0] = 0
-            # Populate L and R for SBT algorithm for first element
-            L[2, np.arange(2,3*N,3)] = NPCP[0,0:N]
-            L[2,1] = 1
-            R[2, 0] = -BBCPOP[0].item() - BB[0].item() + BBinitial[0].item()
-
-            for iiii in range(2, N+1):
-                # Heat balance equation
-                L[0+(iiii - 1) * 3,  (iiii - 1) * 3] = 1 / Deltat + uvector[iiii-1] / Deltaz[iiii-1] / 2 * (self.percent_implicit.value) * 2
-                L[0+(iiii - 1) * 3, 2 + (iiii - 1) * 3] = -4 / np.pi / Dvector[iiii-1] ** 2 / model.surfaceplant.rho_fluid.value / model.surfaceplant.cp_fluid.value
-
-                if iiii == len(xinj):  # Upcoming pipe has first element temperature sum of all incoming water temperatures
-                   for j in range(len(lateralendpoints)):
-                    L[0+ (iiii - 1) * 3, 0 + (lateralendpoints[j]) * 3] = -ulateral[j] / Deltaz[iiii-1] / 2 / (self.percent_implicit.value) * 2
-                    R[0+(iiii - 1) * 3, 0] = 1 / Deltat * Twprevious[iiii-1] + uvector[iiii-1] / Deltaz[iiii-1] * (
-                            -Twprevious[iiii-1] + np.sum(lateralflowallocation[j] * Twprevious[lateralendpoints[j]])) / 2 * (
-                                                       1 - self.percent_implicit.value) * 2
-                else:
-                    L[0+(iiii-1) * 3, 0 + (int(previouswaterelements[iiii-1])) * 3] = -uvector[iiii-1] / Deltaz[iiii-1] / 2 * (
-                            self.percent_implicit.value) * 2
-                    R[0+(iiii-1) * 3, 0] = 1 / Deltat * Twprevious[iiii-1] + uvector[iiii-1] / Deltaz[iiii-1] * (
-                            -Twprevious[iiii-1] + Twprevious[int(previouswaterelements[iiii-1])]) / 2 * (1 - self.percent_implicit.value) * 2
-
-                # Rock temperature equation
-                L[1 + (iiii - 1) * 3,  (iiii - 1) * 3] = 1
-                L[1 + (iiii - 1) * 3, 1 + (iiii - 1) * 3] = -1
-                L[1 + (iiii - 1) * 3, 2 + (iiii - 1) * 3] = Rtvector[iiii-1]
-                R[1 + (iiii - 1) * 3, 0] = 0
-
-                # SBT equation
-                L[2 + (iiii - 1) * 3, np.arange(2,3*N,3)] = NPCP[iiii-1, :N]
-                L[2 + (iiii - 1) * 3, 1 + (iiii - 1) * 3] = 1
-                R[2 + (iiii - 1) * 3, 0] = -BBCPOP[iiii - 1].item() - BB[iiii - 1].item() + BBinitial[iiii - 1].item()
-
-            # Solving the linear system of equations
-            Sol = np.linalg.solve(L, R)
+            Sol = solve_step(Deltat, self.percent_implicit.value, uvector / Deltaz, upstream, heat_coefficient,
+                             Rtvector, NPCP, Twprevious - self.Tsurf.value, Tinstore[i] - self.Tsurf.value,
+                             -BBCPOP - BB.ravel() + (BBinitial - self.Tsurf.value), method)
 
             # Extracting Q array for current heat pulses
             Q[:, i] = Sol.ravel()[2::3]
 
-            # Extracting fluid temperature
-            TwMatrix[i, :] = Sol.ravel()[np.arange(0,3*N,3)]
-
-            # Storing fluid temperature for the next time step
-            Twprevious = Sol.ravel()[np.arange(0,3*N,3)]
+            # Update hydraulics with the solved element fluid temperatures.
+            Twprevious = Sol.ravel()[0::3] + self.Tsurf.value
+            balance = hydraulics(Twprevious, mstore[i])
+            record_balance(i, balance)
 
             # Calculating the fluid outlet temperature at the top of the first element
             top_element_index = len(xinj) + len(xprod) - 3
@@ -2163,11 +2042,16 @@ class SBTReservoir(CylindricalReservoir):
         #         TRES.append(float(x))
         # print(TRES)
         # define the linear time array, in years
-        self.timevector.value = np.linspace(0, model.surfaceplant.plant_lifetime.value, model.economics.timestepsperyear.value * model.surfaceplant.plant_lifetime.value)
+        self.timevector.value = np.linspace(0, model.surfaceplant.plant_lifetime.value, number_of_time_steps(model))
 
         # Now interpolate that non-linear time array into a linear array in time with associated values.
         # times locally are in seconds, so convert to years to match the linear time array, which is in years
-        times_years = times / 3.154e+7
+        times_years = times / seconds_per_year
+        self.loop_hydraulics = times_years, history
+        self.operating_profiles = (
+            np.interp(self.timevector.value, times_years, mstore) if flow_profile is not None else None,
+            np.interp(self.timevector.value, times_years, Tinstore) if temperature_profile is not None else None,
+        )
         times_years[0] = 0.0  # Ensure the first time step is 0.0
         times_years[-1] = model.surfaceplant.plant_lifetime.value  # Ensure the last time step is the plant lifetime
 

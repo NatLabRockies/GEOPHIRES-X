@@ -1684,6 +1684,7 @@ class Economics:
 
         self.HeatStartPrice = self.ParameterDict[self.HeatStartPrice.Name] = floatParameter(
             "Starting Heat Sale Price",
+            AllowFormulaInput=True,
             DefaultValue=0.025,
             Min=0,
             Max=100,
@@ -1693,6 +1694,7 @@ class Economics:
         )
         self.HeatEndPrice = self.ParameterDict[self.HeatEndPrice.Name] = floatParameter(
             "Ending Heat Sale Price",
+            AllowFormulaInput=True,
             DefaultValue=0.025,
             Min=0,
             Max=100,
@@ -1723,6 +1725,7 @@ class Economics:
         )
         self.ElecStartPrice = self.ParameterDict[self.ElecStartPrice.Name] = floatParameter(
             "Starting Electricity Sale Price",
+            AllowFormulaInput=True,
             DefaultValue=0.055,
             Min=0,
             Max=100,
@@ -1732,6 +1735,7 @@ class Economics:
         )
         self.ElecEndPrice = self.ParameterDict[self.ElecEndPrice.Name] = floatParameter(
             "Ending Electricity Sale Price",
+            AllowFormulaInput=True,
             DefaultValue=0.055,
             Min=0,
             Max=100,

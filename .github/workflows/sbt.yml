@@ -1,0 +1,46 @@
+name: SBT solver and batch validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/geophires_x/SBT*.py'
+      - 'src/geophires_monte_carlo/**'
+      - 'tests/geophires_x_tests/test_sbt*.py'
+      - 'tests/geophires_monte_carlo_tests/test_sbt*.py'
+      - 'benchmarks/**'
+      - '.github/workflows/sbt.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x64
+          - os: windows-latest
+            arch: x64
+          - os: macos-15
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: ${{ matrix.arch }}
+      - run: python -m pip install -e . pytest
+      - run: python -c "import platform; import numpy, scipy; from threadpoolctl import threadpool_info; print(platform.machine(), numpy.__version__, scipy.__version__, threadpool_info())"
+      - run: python -m pytest -q tests/geophires_x_tests/test_sbt_solver.py tests/geophires_x_tests/test_sbt_hydraulics.py tests/geophires_monte_carlo_tests/test_sbt_batch.py
+      - run: python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt dense.npz --rice-energy
+        env:
+          GEOPHIRES_SBT_SOLVER: dense
+      - run: python benchmarks/sbt_compare.py benchmarks/rice_sbt.txt sparse.npz --compare dense.npz --rice-energy
+        env:
+          GEOPHIRES_SBT_SOLVER: sparse

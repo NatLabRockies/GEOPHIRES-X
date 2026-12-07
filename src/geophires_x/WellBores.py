@@ -815,6 +815,7 @@ class WellBores:
         )
         self.prodwellflowrate = self.ParameterDict[self.prodwellflowrate.Name] = floatParameter(
             "Production Flow Rate per Well",
+            AllowFormulaInput=True,
             DefaultValue=50.0,
             Min=1.,
             Max=500.,
@@ -1367,6 +1368,16 @@ class WellBores:
             PreferredUnits=LengthUnit.METERS,
             CurrentUnits=LengthUnit.METERS
         )
+
+    @property
+    def operating_flow_rate(self):
+        """Production flow per well (kg/s) supplied to the surface plant."""
+        return self.prodwellflowrate.value
+
+    @property
+    def operating_injection_temperature(self):
+        """Injection temperature (degC) used to calculate heat extraction."""
+        return self.Tinj.value
 
     def __str__(self):
         return "WellBores"

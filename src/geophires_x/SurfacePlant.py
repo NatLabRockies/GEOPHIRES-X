@@ -185,6 +185,12 @@ class SurfacePlant:
 
         return ElectricityProduced, HeatExtracted, HeatProduced, HeatExtractedTowardsElectricity
 
+    @staticmethod
+    def first_law_efficiency(net_power, heat_towards_electricity):
+        """Return zero at shut-in when there is no heat input."""
+        return np.divide(net_power, heat_towards_electricity, out=np.zeros_like(net_power),
+                         where=heat_towards_electricity != 0)
+
     def annual_electricity_pumping_power(self, plant_lifetime: int,enduse_option: EndUseOptions, HeatExtracted: np.ndarray,
                                          time_steps_per_year: int, utilization_factor: float, PumpingPower: np.ndarray,
                                          ElectricityProduced: np.ndarray, NetElectricityProduced: np.ndarray, HeatProduced: np.ndarray) -> tuple:

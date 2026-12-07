@@ -9,30 +9,31 @@ Created on Wed November  16 10:43:04 2017
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
+import logging
+import multiprocessing
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-import uuid
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from pylocker import Locker
 from rich.console import Console
 from rich.table import Table
 
 from geophires_monte_carlo.common import _get_logger
+from geophires_monte_carlo.thermal_cache import calculate_cached
+from geophires_monte_carlo.thermal_cache import thermal_key
 from geophires_x.GeoPHIRESUtils import InsertImagesIntoHTML
 from geophires_x.GeoPHIRESUtils import render_default
 from geophires_x.MatplotlibUtils import plt_subplot
-from geophires_x_client import GeophiresInputParameters
-from geophires_x_client import GeophiresXClient
-from geophires_x_client import GeophiresXResult
+from geophires_x.Model import Model
 from hip_ra import HipRaClient
 from hip_ra import HipRaInputParameters
 from hip_ra import HipRaResult
@@ -162,74 +163,114 @@ def check_and_replace_mean(input_value, args) -> list:
     return input_value
 
 
-def work_package(pass_list: list):
-    """
-    Function that is called by the executor. It does the work of running the simulation.
-    :param pass_list: the list of arguments passed in from the command line
-    """
+def _init_worker(cache_dir, locks):
+    from threadpoolctl import threadpool_limits
 
+    if not any(
+        os.getenv(name)
+        for name in (
+            'OPENBLAS_NUM_THREADS',
+            'MKL_NUM_THREADS',
+            'OMP_NUM_THREADS',
+            'BLIS_NUM_THREADS',
+            'VECLIB_MAXIMUM_THREADS',
+        )
+    ):
+        threadpool_limits(limits=1, user_api='blas')
+    global _batch_cache, _cache_locks
+    _batch_cache, _cache_locks = cache_dir, locks
+
+
+def _run_case(task, counts):
+    case_id, seed, inputs, outputs, args, python_path = task
+    previous_dir, previous_argv = Path.cwd(), sys.argv
+    root_logger = logging.getLogger()
+    handlers, level = root_logger.handlers.copy(), root_logger.level
+    with tempfile.TemporaryDirectory(prefix=f'geophires-{case_id}-') as private:
+        try:
+            os.chdir(private)
+            return _case_row(case_id, seed, inputs, outputs, args, python_path, counts)
+        finally:
+            os.chdir(previous_dir)
+            sys.argv = previous_argv
+            root_logger.handlers[:] = handlers
+            root_logger.setLevel(level)
+
+
+def _case_row(case_id, seed, input_values, outputs, args, python_path, counts):
+    rng = np.random.default_rng(np.random.SeedSequence([seed, case_id]))
     log = _get_logger()
-
-    print('#', end='')  # TODO Use tdqm library to show progress bar on screen: https://github.com/tqdm/tqdm
-
-    input_values: list[list] = pass_list[0]
-    outputs: list = pass_list[1]
-    args: argparse.Namespace = pass_list[2]
-    output_file: str = pass_list[3]
-    working_dir: str = pass_list[4]  # noqa: F841
-    python_path: str = pass_list[5]
-
     input_file_entries = ''
 
     for input_value in input_values:
         # get random values for each of the INPUTS based on the distributions and boundary values
         if input_value[1].strip().startswith('normal'):
-            rando = np.random.normal(float(input_value[2]), float(input_value[3]))
+            rando = rng.normal(float(input_value[2]), float(input_value[3]))
             input_file_entries += input_value[0] + ', ' + str(rando) + '\n'
         elif input_value[1].strip().startswith('uniform'):
-            rando = np.random.uniform(float(input_value[2]), float(input_value[3]))
+            rando = rng.uniform(float(input_value[2]), float(input_value[3]))
             input_file_entries += input_value[0] + ', ' + str(rando) + '\n'
         elif input_value[1].strip().startswith('triangular'):
-            rando = np.random.triangular(float(input_value[2]), float(input_value[3]), float(input_value[4]))
+            rando = rng.triangular(float(input_value[2]), float(input_value[3]), float(input_value[4]))
             input_file_entries += input_value[0] + ', ' + str(rando) + '\n'
         if input_value[1].strip().startswith('lognormal'):
-            rando = np.random.lognormal(float(input_value[2]), float(input_value[3]))
+            rando = rng.lognormal(float(input_value[2]), float(input_value[3]))
             input_file_entries += input_value[0] + ', ' + str(rando) + '\n'
         if input_value[1].strip().startswith('binomial'):
-            rando = np.random.binomial(int(input_value[2]), float(input_value[3]))
+            rando = rng.binomial(int(input_value[2]), float(input_value[3]))
             input_file_entries += input_value[0] + ', ' + str(rando) + '\n'
 
-    # make up a temporary file name that will be shared among files for this iteration
-    tmp_input_file: str = str(Path(tempfile.gettempdir(), f'{uuid.uuid4()!s}.txt'))
-    tmp_output_file: str = tmp_input_file.replace('.txt', '_result.txt')
-
-    # copy the contents of the Input_file into a new input file
+    tmp_input_file = str(Path('input.txt').resolve())
+    tmp_output_file = str(Path('report.txt').resolve())
     shutil.copyfile(args.Input_file, tmp_input_file)
-
-    # append those values to the new input file in the format "variable name, new_random_value".
-    # This will cause GeoPHIRES/HIP-RA to replace the value in the file with this random value in the calculation
-    # if it exists in that file already, or it will set it to the value as if it was a new value set by the user.
     with open(tmp_input_file, 'a') as f:
-        f.write(input_file_entries)
+        f.write('\n' + input_file_entries)
+    sys.argv = [args.Code_File, tmp_input_file, tmp_output_file]
+    builtin_root = Path(__file__).resolve().parents[1]
+    if Path(args.Code_File) == builtin_root / 'geophires_x' / 'GEOPHIRESv3.py':
+        model = Model(False, Path(tmp_input_file))
+        for name in ('Reservoir Output File Name', 'District Heating Demand File Name', 'Temperature File Name'):
+            entry = model.InputParameters.get(name)
+            if entry is not None:
+                entry.sValue = str(Path(args.Input_file).parent / entry.sValue)
+        model.read_parameters(default_output_path=Path.cwd())
+        for name in model.outputs.filepath_parameter_names:
+            parameter = model.outputs.ParameterDict[name]
+            if parameter.Provided:
+                parameter.value = str(Path.cwd() / Path(parameter.value).name)
+        profiles = {}
+        for name in ('Flowrate File', 'Injection Temperature File'):
+            param = model.reserv.ParameterDict.get(name)
+            if param is not None and param.value:
+                source = Path(args.Input_file).parent / param.value
+                copy = Path.cwd() / (name + source.suffix)
+                shutil.copyfile(source, copy)
+                profiles[name] = hashlib.sha256(copy.read_bytes()).hexdigest()
+                param.value = str(copy)
+        key = thermal_key(model, profiles) if _cache_locks else None
 
-    if args.Code_File.endswith('GEOPHIRESv3.py'):
-        geophires_client: GeophiresXClient = GeophiresXClient()
-        result: GeophiresXResult = geophires_client.get_geophires_result(
-            GeophiresInputParameters(from_file_path=Path(tmp_input_file))
-        )
-        shutil.copyfile(result.output_file_path, tmp_output_file)
-    elif args.Code_File.endswith('HIP_RA.py'):
+        def reservoir_step(current):
+            def solve():
+                counts['thermal_solves'] += 1
+                current.reserv.Calculate(current)
+
+            calculate_cached(current, key, _batch_cache, _cache_locks, solve)
+
+        model.Calculate(calculate_reservoir=reservoir_step)
+        counts['economic_evaluations'] += 1
+        model.outputs.PrintOutputs(model)
+    elif Path(args.Code_File) == builtin_root / 'hip_ra' / 'HIP_RA.py':
         hip_ra_client: HipRaClient = HipRaClient()
         result: HipRaResult = hip_ra_client.get_hip_ra_result(
             HipRaInputParameters(file_path_or_params_dict=Path(tmp_input_file))
         )
-        shutil.copyfile(result.output_file_path, tmp_output_file)
-    elif args.Code_File.endswith('hip_ra_x.py'):
+        shutil.move(result.output_file_path, tmp_output_file)
+    elif Path(args.Code_File) == builtin_root / 'hip_ra_x' / 'hip_ra_x.py':
         hip_ra_x_client: HipRaXClient = HipRaXClient()
         result: HipRaResult = hip_ra_x_client.get_hip_ra_result(
             HipRaInputParameters(file_path_or_params_dict=Path(tmp_input_file))
         )
-        shutil.copyfile(result.output_file_path, tmp_output_file)
+        shutil.move(result.output_file_path, tmp_output_file)
     else:
         log.warning(
             f'Code file from args ({args.Code_File}) is not a known program, '
@@ -243,21 +284,19 @@ def work_package(pass_list: list):
         sprocess = subprocess.Popen(
             [python_path, args.Code_File, tmp_input_file, tmp_output_file], stdout=subprocess.DEVNULL
         )
-        sprocess.wait()
+        if sprocess.wait():
+            raise RuntimeError(f'External simulation exited with status {sprocess.returncode}')
 
     # look group "_result.txt" file for the OUTPUT variables that the user asked for.
     # For each of them, write them as a column in results file
-    s1 = ''
-    s2 = {}
     result_s = ''
-    local_outputs = outputs
 
     # make sure a key file exists. If not, exit
     if not Path(tmp_output_file).exists():
         logger.warning(f'Timed out waiting for: {tmp_output_file}')
-        exit(-33)
+        raise FileNotFoundError(tmp_output_file)
 
-    with open(tmp_output_file) as f:
+    with open(tmp_output_file, encoding='utf-8') as f:
         result_lines = f.readlines()
 
         def get_output(output):
@@ -272,34 +311,32 @@ def work_package(pass_list: list):
 
             return matches[0]
 
-        for out in local_outputs:
+        for out in outputs:
             s1 = get_output(out)
-            if s1 is not None:
-                s2 = s1.split(':')  # colon marks the split between the title and the data
-                s2 = s2[1].strip()  # remove leading and trailing spaces
-                s2 = s2.split(' ')  # split on space because there is a unit string after the value we are looking for
-                s2 = s2[0].strip()  # we finally have the result we were looking for
-                result_s += s2 + ', '
+            if s1 is None:
+                raise ValueError(f'Missing or ambiguous output: {out}')
+            value = s1.split(':', 1)[1].split()[0]
+            if float(value) == -9999:
+                raise ValueError(f'Simulation returned missing value for {out}')
+            result_s += value + ', '
 
         # append the input values to the output values so the optimal input values are easy to find,
         # the form "inputVar:Rando;nextInputVar:Rando..."
         result_s += '(' + input_file_entries.replace('\n', ';', -1).replace(', ', ':', -1) + ')'
 
-    # delete temporary files
-    Path.unlink(Path(tmp_input_file))
-    Path.unlink(Path(tmp_output_file))
+    return result_s.strip(' ,') + '\n'
 
-    # write out the results
-    result_s = result_s.strip(' ').strip(',')  # get rid of last space and comma
-    result_s += '\n'
 
-    # write the result to a file in a concurrent thread safe way
-    lock_pass = str(uuid.uuid1())
-    FL = Locker(filePath=output_file, lockPass=lock_pass, timeout=10, mode='a')
-    with FL as r:
-        acquired, code, fd = r
-        if fd is not None:
-            fd.write(result_s)
+def work_package(task):
+    errors = []
+    counts = {'thermal_solves': 0, 'economic_evaluations': 0}
+    for _ in range(task[-1] + 1):
+        try:
+            row = _run_case(task[:-1], counts)
+            return task[0], row, counts, errors
+        except (Exception, SystemExit) as exc:
+            errors.append(f'{type(exc).__name__}: {exc}')
+    return task[0], None, counts, errors
 
 
 def main(command_line_args=None):
@@ -332,7 +369,7 @@ def main(command_line_args=None):
     """
 
     # set the starting directory to be the directory that this file is in
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    # Resolve paths in the calling directory before starting isolated workers.
 
     logger = _get_logger()
     logger.info(f'Init {__name__!s}')
@@ -347,7 +384,7 @@ def main(command_line_args=None):
     parser.add_argument('MC_OUTPUT_FILE', help='Output file', nargs='?')
 
     if command_line_args is None:
-        logger.warn('Command line args were not passed explicitly, falling back to sys.argv')
+        logger.warning('Command line args were not passed explicitly, falling back to sys.argv')
         command_line_args = sys.argv[1:]
 
     args = parser.parse_args(command_line_args)
@@ -359,6 +396,9 @@ def main(command_line_args=None):
     with open(args.MC_Settings_file, encoding='UTF-8') as f:
         flist = f.readlines()
 
+    seed = int.from_bytes(os.urandom(8), 'little')
+    retries = 0
+    diagnostics_file = None
     inputs = []
     outputs = []
     iterations = 0
@@ -368,12 +408,14 @@ def main(command_line_args=None):
         else str(Path(Path(args.Input_file).parent, 'MC_Result.txt').absolute())
     )
     code_file_name = Path(args.Code_File).name
-    python_path = 'python'
+    python_path = sys.executable
     html_path = ''
 
     for line in flist:
         clean = line.strip()
         pair = clean.split(',')
+        if len(pair) < 2 or clean.startswith('#'):
+            continue
         pair[1] = pair[1].strip()
         if pair[0].startswith('INPUT'):
             inputs.append(pair[1:])
@@ -385,6 +427,12 @@ def main(command_line_args=None):
             # FIXME accepting relative paths here is likely to break MC, consolidate/align setting output file with
             #   pattern in geophires_monte_carlo.MonteCarloRequest
             output_file = pair[1]
+        elif pair[0] == 'SEED':
+            seed = int(pair[1])
+        elif pair[0] == 'RETRIES':
+            retries = int(pair[1])
+        elif pair[0] == 'MC_DIAGNOSTICS_FILE':
+            diagnostics_file = Path(pair[1])
         elif pair[0].startswith('PYTHON_PATH'):
             python_path = pair[1]
         elif pair[0].startswith('HTML_PATH'):
@@ -416,22 +464,45 @@ def main(command_line_args=None):
     with open(output_file, 'w') as f:
         f.write(s)
 
-    # set the starting directory to be the directory that this file is in
-    working_dir = os.path.dirname(os.path.abspath(__file__))
-    os.chdir(working_dir)
-    working_dir = working_dir + os.sep
-
-    # build the args list
-    pass_list = [inputs, outputs, args, output_file, working_dir, python_path]  # this list never changes
-
-    args = []
-    for _ in range(iterations):
-        args.append(pass_list)  # we need to make Iterations number of copies of this list for the map
-    args = tuple(args)  # convert to a tuple
-
-    # Now run the executor with the map - that will run it Iterations number of times
-    with concurrent.futures.ProcessPoolExecutor() as executor:
-        executor.map(work_package, args)
+    if min(seed, retries) < 0 or iterations < 1:
+        raise ValueError('Seed and retries must be nonnegative and iterations must be positive')
+    code = Path(args.Code_File)
+    # A wheel can be invoked with the checkout's copy of the same entry script.
+    # Compare once in the parent. A custom script with the same name stays external.
+    builtin_dirs = {'GEOPHIRESv3.py': 'geophires_x', 'HIP_RA.py': 'hip_ra', 'hip_ra_x.py': 'hip_ra_x'}
+    if code.name in builtin_dirs:
+        builtin = Path(__file__).resolve().parents[1] / builtin_dirs[code.name] / code.name
+        if code.parent == Path() and not code.exists():
+            code = builtin
+        elif code.is_file() and code.resolve() != builtin:
+            # Source trees and wheels may use different line endings.
+            if code.read_bytes().splitlines() == builtin.read_bytes().splitlines():
+                code = builtin
+    args.Code_File = str(code.resolve())
+    args.Input_file = str(Path(args.Input_file).resolve())
+    default_workers = min(2 if os.name == 'nt' else 4, os.cpu_count() or 1)
+    workers = min(iterations, int(os.getenv('GEOPHIRES_MONTE_CARLO_MAX_WORKERS', default_workers)))
+    if workers < 1:
+        raise ValueError('GEOPHIRES_MONTE_CARLO_MAX_WORKERS must be positive')
+    if os.name == 'nt':
+        workers = min(workers, 61)  # ProcessPoolExecutor limit on Windows
+    context = multiprocessing.get_context('spawn')
+    cache_enabled = os.getenv('GEOPHIRES_MC_THERMAL_CACHE', '1') != '0'
+    locks = [context.Condition() for _ in range(min(32, 2 * workers))] if cache_enabled else []
+    records = []
+    tasks = ((i, seed, inputs, outputs, args, python_path, retries) for i in range(iterations))
+    with tempfile.TemporaryDirectory(prefix='geophires-batch-') as cache_dir:
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=workers, mp_context=context, initializer=_init_worker, initargs=(cache_dir, locks)
+        ) as executor, open(output_file, 'a') as report:
+            for case_id, row, counts, errors in executor.map(work_package, tasks):
+                if row is not None:
+                    report.write(row)
+                if errors:
+                    logger.warning('Monte Carlo case %s: %s', case_id, errors)
+                records.append({'case_id': case_id, 'valid': row is not None, **counts, 'errors': errors})
+    if diagnostics_file:
+        diagnostics_file.write_text(json.dumps({'seed': seed, 'workers': workers, 'cases': records}), encoding='utf-8')
 
     print('\n')  # See TODO re: tqdm
     logger.info('Done with calculations! Summarizing...')
@@ -441,18 +512,10 @@ def main(command_line_args=None):
         s = f.readline()  # skip the first line
         all_results = f.readlines()
 
-    result_count = 0
     results = []
     for line in all_results:
-        result_count = result_count + 1
-        if '-9999.0' not in line and len(s) > 1:
-            line = line.strip()
-            if len(line) > 10:
-                line, sep, tail = line.partition(', (')  # strip off the Input Variable Values
-                line = line.replace('(', '').replace(')', '')  # strip off the ()
-                results.append([float(y) for y in line.split(',')])
-        else:
-            logger.warning(f'-9999.0 or space found in line {result_count!s}')
+        output_values, _, _ = line.partition(', (')
+        results.append([float(value) for value in output_values.split(',')])
 
     actual_records_count = len(results)
     if len(results) < 1:
@@ -490,7 +553,7 @@ def main(command_line_args=None):
     # add the data
     for i in range(actual_records_count):
         input_row = str(df[df.columns[len(outputs)]].tolist()[i])
-        if len(input_row) < 10:
+        if not input_row:
             continue
         input_row = input_row.replace('(', '').replace(')', '')
         input_row = input_row.strip().strip(';')

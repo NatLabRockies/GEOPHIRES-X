@@ -11,6 +11,7 @@ from geophires_x.OutputsS_DAC_GT import OutputsS_DAC_GT
 from geophires_x.TDPReservoir import TDPReservoir
 from geophires_x.WellBores import WellBores
 from geophires_x.SurfacePlant import SurfacePlant
+from geophires_x.formula_evaluator import resolve_model_parameter_formulas
 from geophires_x.SBTEconomics import SBTEconomics
 from geophires_x.SBTWellbores import SBTWellbores
 from geophires_x.SBTReservoir import SBTReservoir
@@ -255,13 +256,16 @@ class Model(object):
         # re-read the parameters for the newly instantiated surface plant
         self.surfaceplant.read_parameters(self)
 
+        if any(str(entry.sValue).lstrip().startswith('=') for entry in self.InputParameters.values()):
+            resolve_model_parameter_formulas(self)
+
         # if end-use option is 8 (district heating), some calculations are required prior to the reservoir and wellbore simulations
         if self.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING:
             self.surfaceplant.CalculateDHDemand(self)  # calculate district heating demand
 
         self.logger.info(f'complete {str(__class__)}: {__name__}')
 
-    def Calculate(self):
+    def Calculate(self, *, calculate_reservoir=None):
         """
         The Calculate function is where all the calculations are made.  This is handled on a class-by-class basis.
         The Calculate function does not return anything, but it does store the results in self.reserv, self.wellbores
@@ -275,7 +279,8 @@ class Model(object):
         # This is where all the calculations are made using all the values that have been set.
         # This is handled on a class-by-class basis
 
-        self.reserv.Calculate(self)  # model the reservoir
+        run_reservoir = calculate_reservoir or self.reserv.Calculate
+        run_reservoir(self)  # model the reservoir
         self.wellbores.Calculate(self)  # model the wellbores
         self.surfaceplant.Calculate(self)  # model the surfaceplant
 
@@ -283,7 +288,7 @@ class Model(object):
         # and therefore we need to recalculate the modules reservoir, wellbore and surface plant.
         # 1 iteration should be sufficient.
         if self.surfaceplant.plant_type.value == PlantType.DISTRICT_HEATING:
-            self.reserv.Calculate(self)  # model the reservoir
+            run_reservoir(self)  # model the reservoir
             self.wellbores.Calculate(self)  # model the wellbores
             self.surfaceplant.Calculate(self)  # model the surfaceplant
 
