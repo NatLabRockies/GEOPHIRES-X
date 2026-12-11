@@ -1,12 +1,30 @@
 import sys
 
 from mpmath import mp, exp, invertlaplace, sqrt, tanh, workdps
+from mpmath.calculus.inverselaplace import Stehfest
 import numpy as np
 
 import geophires_x.Model as Model
 from .Parameter import intParameter
 from .Reservoir import Reservoir
 from .Units import Units
+
+
+class _StehfestWithCachedCoefficients(Stehfest):
+    """
+    mpmath's Gaver-Stehfest inverse Laplace transform (invertlaplace(..., method='stehfest')), with its Salzer
+    summation weights computed once per degree and working precision instead of at every time step. The weights
+    depend on nothing else, and computing them was most of the reservoir model's run time; results are unchanged.
+    """
+
+    _coefficients: dict = {}
+
+    def _coeff(self):
+        key = (self.degree, self.ctx.prec)
+        coefficients = _StehfestWithCachedCoefficients._coefficients.get(key)
+        if coefficients is None:
+            coefficients = _StehfestWithCachedCoefficients._coefficients[key] = super()._coeff()
+        return coefficients
 
 
 class MPFReservoir(Reservoir):
@@ -122,7 +140,7 @@ class MPFReservoir(Reservoir):
             # It temporarily sets mp.dps for this block and restores it automatically.
             with workdps(precision):
                 twnd_list = [
-                    float(invertlaplace(fp, td[t], method='stehfest'))
+                    float(invertlaplace(fp, td[t], method=_StehfestWithCachedCoefficients))
                     for t in range(1, len(model.reserv.timevector.value))
                 ]
 
