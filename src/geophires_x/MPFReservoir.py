@@ -1,6 +1,7 @@
 import sys
+from functools import lru_cache
 
-from mpmath import mp, exp, invertlaplace, sqrt, tanh, workdps
+from mpmath import mp, exp, invertlaplace, sqrt, tanh, workdps, workprec
 from mpmath.calculus.inverselaplace import Stehfest
 import numpy as np
 
@@ -10,6 +11,24 @@ from .Reservoir import Reservoir
 from .Units import Units
 
 
+# The values Gringarten-Stehfest Precision allows (decimal places).
+_STEHFEST_PRECISIONS = range(8, 15 + 1)
+
+
+@lru_cache(maxsize=len(_STEHFEST_PRECISIONS))
+def _stehfest_coefficients(degree: int, prec: int):
+    """
+    mpmath's Salzer summation weights for the Gaver-Stehfest inverse Laplace transform, for a degree and a working
+    precision in bits. mpmath derives both from the decimal precision, so the cache has one entry per allowed
+    Gringarten-Stehfest Precision: room for every set of weights a run can use.
+    """
+
+    stehfest = Stehfest(mp)
+    stehfest.degree = degree
+    with workprec(prec):
+        return stehfest._coeff()
+
+
 class _StehfestWithCachedCoefficients(Stehfest):
     """
     mpmath's Gaver-Stehfest inverse Laplace transform (invertlaplace(..., method='stehfest')), with its Salzer
@@ -17,14 +36,8 @@ class _StehfestWithCachedCoefficients(Stehfest):
     depend on nothing else, and computing them was most of the reservoir model's run time; results are unchanged.
     """
 
-    _coefficients: dict = {}
-
     def _coeff(self):
-        key = (self.degree, self.ctx.prec)
-        coefficients = _StehfestWithCachedCoefficients._coefficients.get(key)
-        if coefficients is None:
-            coefficients = _StehfestWithCachedCoefficients._coefficients[key] = super()._coeff()
-        return coefficients
+        return _stehfest_coefficients(self.degree, self.ctx.prec)
 
 
 class MPFReservoir(Reservoir):
@@ -60,11 +73,10 @@ class MPFReservoir(Reservoir):
         sclass = str(__class__).replace("<class \'", "")
         self.MyClass = sclass.replace("\'>", "")
 
-        max_allowed_precision = 15
         self.gringarten_stehfest_precision = self.ParameterDict[self.gringarten_stehfest_precision.Name] = intParameter(
             'Gringarten-Stehfest Precision',
             DefaultValue=15,
-            AllowableRange=list(range(8, max_allowed_precision + 1)),
+            AllowableRange=list(_STEHFEST_PRECISIONS),
             UnitType=Units.NONE,
             Required=False,
             ToolTipText='Sets the numerical precision (decimal places) for the inverse Laplace transform '
