@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import os
 import tempfile
 import uuid
@@ -168,6 +169,26 @@ class GeophiresXTestCase(BaseTestCase):
         assert result is not None
 
     def test_geophires_examples(self):
+        # Imported here: importing AGSWellBores ahead of the rest of geophires_x is circular.
+        from geophires_x import CylindricalReservoir
+        from geophires_x import EconomicsSam
+        from geophires_x import EconomicsSamCashFlow
+        from geophires_x import Reservoir
+        from geophires_x import SBTReservoir
+        from geophires_x.AGSWellBores import data as clgs_tables
+
+        # These GEOPHIRES caches are keyed on the model, so they keep every example's model alive, and with it a CLGS
+        # example's 1.5-2 GB of tables. The CLGS table cache keeps the tables as well. Held for all the examples at
+        # once, that is more memory than a GitHub Actions runner has, so the caches are cleared before each example.
+        model_keyed_caches = (
+            Reservoir.Reservoir.Calculate,
+            CylindricalReservoir.CylindricalReservoir.Calculate,
+            SBTReservoir.SBTReservoir.Calculate_Coaxial,
+            SBTReservoir.SBTReservoir.Calculate_Uloop,
+            EconomicsSam.calculate_sam_economics,
+            EconomicsSamCashFlow._calculate_sam_economics_cash_flow_operational_years,
+        )
+
         log = _get_logger()
         client = GeophiresXClient()
 
@@ -209,6 +230,11 @@ class GeophiresXTestCase(BaseTestCase):
 
         regenerate_cmds = []
         for example_file_path in example_files:
+            for cache in model_keyed_caches:
+                cache.cache_clear()
+            clgs_tables._cache.clear()
+            gc.collect()
+
             with self.subTest(msg=example_file_path):
                 print(f'Running example test {example_file_path}')
                 input_params = GeophiresInputParameters(
