@@ -8,7 +8,7 @@ GEOPHIRES v3 (2023-2026)
 3.21
 ^^^^
 
-3.21.4: `Speed up Multiple Parallel Fractures reservoir model (Reservoir Model 1) by computing Stehfest weights once per run <https://github.com/NREL/GEOPHIRES-X/pull/562>`__ | `release <https://github.com/NREL/GEOPHIRES-X/releases/tag/v3.21.4>`__
+3.21.5: `Speed up Multiple Parallel Fractures reservoir model (Reservoir Model 1) by computing Stehfest weights once per run <https://github.com/NREL/GEOPHIRES-X/pull/562>`__ | `release <https://github.com/NREL/GEOPHIRES-X/releases/tag/v3.21.5>`__
 
 3.21.2: `Add optional Calendar Year parameter for SAM-EM cash flow profile <https://github.com/NatLabRockies/GEOPHIRES-X/pull/546>`__; `Warn if non-boolean value given for boolean parameter <https://github.com/NatLabRockies/GEOPHIRES-X/pull/547>`__ | `release <https://github.com/NREL/GEOPHIRES-X/releases/tag/v3.21.2>`__
 
