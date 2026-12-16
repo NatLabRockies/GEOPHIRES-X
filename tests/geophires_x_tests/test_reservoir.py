@@ -7,10 +7,21 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from mpmath import invertlaplace
+from mpmath import workdps
 from pint.facets.plain import PlainQuantity
 
 from geophires_x.GeoPHIRESUtils import static_pressure_MPa
 from geophires_x.Model import Model
+
+# noinspection PyProtectedMember
+from geophires_x.MPFReservoir import _STEHFEST_PRECISIONS
+
+# noinspection PyProtectedMember
+from geophires_x.MPFReservoir import _stehfest_coefficients
+
+# noinspection PyProtectedMember
+from geophires_x.MPFReservoir import _StehfestWithCachedCoefficients
 
 # noinspection PyProtectedMember
 from geophires_x.Reservoir import _MAX_ALLOWED_FRACTURES
@@ -105,6 +116,24 @@ class ReservoirTestCase(BaseTestCase):
                 self.assertDictEqual(result_15_nm, result_12_nm)
             except AssertionError as ae_with_dict_diff:
                 raise ae from ae_with_dict_diff
+
+    def test_cached_stehfest_weights_match_mpmath(self):
+        def fp(s):
+            return 1 / (s + 1)  # Laplace transform of exp(-t)
+
+        _stehfest_coefficients.cache_clear()
+        for precision in _STEHFEST_PRECISIONS:
+            with workdps(precision):
+                for t in (0.01, 1.0, 100.0):
+                    self.assertEqual(
+                        invertlaplace(fp, t, method='stehfest'),
+                        invertlaplace(fp, t, method=_StehfestWithCachedCoefficients),
+                    )
+
+        # One set of weights per allowed precision, so the cache never has to drop one.
+        cache_info = _stehfest_coefficients.cache_info()
+        self.assertEqual(len(_STEHFEST_PRECISIONS), cache_info.misses)
+        self.assertEqual(len(_STEHFEST_PRECISIONS), cache_info.currsize)
 
     # noinspection PyMethodMayBeStatic
     def _new_model(self, input_file=None) -> Model:
