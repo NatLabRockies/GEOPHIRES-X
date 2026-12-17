@@ -175,12 +175,16 @@ jobs:
           # See https://github.com/NatLabRockies/GEOPHIRES-X/pull/468 for further details
 
 
-  deploy_docs:
-    name: Deploy docs to GitHub Pages
+  # Docs are built and deployed in separate jobs. When deploy-pages ran right after upload-pages-artifact in the
+  # same job, it sometimes looked up the artifact before GitHub listed it and failed with 'No artifacts named
+  # "github-pages" were found' (https://github.com/actions/deploy-pages/issues/451). Starting a second job adds
+  # a few seconds, which is usually enough for the listing to catch up. If the deploy fails anyway, use "Re-run
+  # failed jobs": it re-runs only deploy_docs, which reuses the artifact already uploaded (kept for one day).
+  # "Re-run all jobs" uploads a second artifact with the same name, and the deploy then fails with 'Multiple
+  # artifacts named "github-pages"'.
+  build_docs:
+    name: Build docs for GitHub Pages
     if: github.ref == 'refs/heads/main' # Prevent from running on PRs, tags
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -217,6 +221,15 @@ jobs:
     - name: upload artifact
       uses: actions/upload-pages-artifact@v5
 
+  deploy_docs:
+    name: Deploy docs to GitHub Pages
+    if: github.ref == 'refs/heads/main' # Prevent from running on PRs, tags
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build_docs
+    runs-on: ubuntu-latest
+    steps:
     - name: deploy to GitHub Pages
       id: deployment
       uses: actions/deploy-pages@v5
