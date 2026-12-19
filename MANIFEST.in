@@ -25,6 +25,7 @@ include README.rst
 include SECURITY.md
 include How-to-extend-GEOPHIRES-X.md
 include geophires-logo.png
+include *.cff
 
 prune References
 prune geophires_sam_economics
