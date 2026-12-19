@@ -96,7 +96,9 @@ setup(
         'development': [
             'tox',
             'pre-commit',
-            'bumpversion',
+            # bump-my-version 1.8.8 requires Python 3.10+. The upper bound guards against a future major version
+            # dropping support for the deprecated .cfg format used by .bumpversion.cfg.
+            'bump-my-version>=1.8.8,<2; python_version >= "3.10"',
             'sphinx_py3doc_enhanced_theme',
             'opencv-python',  # generate_fervo_project_red_2026_docs
             'jinja2',  # generate_fervo_project_cape_7_md
