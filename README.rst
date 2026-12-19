@@ -533,7 +533,10 @@ If you use GEOPHIRES-X in your work, please cite the software, including the ver
 
 Software:
 
-    GEOPHIRES-X (version X.Y.Z) [Computer software]. https://github.com/NatLabRockies/GEOPHIRES-X
+    National Laboratory of the Rockies. (YYYY). GEOPHIRES-X (Version X.Y.Z) [Computer software]. https://github.com/NatLabRockies/GEOPHIRES-X
+
+Use the release year of the version you cite.
+The lab was named the National Renewable Energy Laboratory (NREL) until December 2025, so cite versions released before then under that name.
 
 The **Cite this repository** button on the GitHub repository page, generated from the ``CITATION.cff`` file, gives this citation in APA and BibTeX formats.
 

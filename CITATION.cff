@@ -3,10 +3,10 @@ message: "If you use GEOPHIRES-X, please cite it using the metadata below, and t
 title: "GEOPHIRES-X"
 type: software
 authors:
-  - name: "GEOPHIRES-X contributors"
+  - name: "National Laboratory of the Rockies"
 repository-code: "https://github.com/NatLabRockies/GEOPHIRES-X"
-version: "3.21.2"
-date-released: "2026-11-28"
+version: "3.21.5"
+date-released: "2026-12-13"
 keywords:
   - geothermal
   - techno-economic modeling
