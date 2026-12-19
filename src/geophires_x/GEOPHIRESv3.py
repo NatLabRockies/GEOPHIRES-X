@@ -70,6 +70,15 @@ def main(enable_geophires_logging_config=True):
         )
         json_merged = {**json_merged, **json.loads(json_sdacgt)}
 
+    # Extensions inherit the main economics outputs. Keep the project royalty ledger
+    # when merging their separate results into the flat CLI JSON report.
+    if model.economics.has_royalties and (
+        model.economics.DoAddOnCalculations.value or model.economics.DoSDACGTCalculations.value
+    ):
+        project_results = json.loads(json_economics)
+        for output in model.economics.royalty_outputs:
+            json_merged[output.Name] = project_results[output.Name]
+
     json_outputfile = Path(original_cwd, 'HDR.json')
     if len(sys.argv) > 2:
         output_arg = str(sys.argv[2])

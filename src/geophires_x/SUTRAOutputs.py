@@ -102,7 +102,14 @@ class SUTRAOutputs(Outputs):
 
                 elif model.economics.econmodel.value == EconomicModel.BICYCLE:
                     f.write("      Economic Model  = " + model.economics.econmodel.value.value + NL)
-                f.write(f"      Accrued financing during construction:            {model.economics.inflrateconstruction.value*100:10.2f} " + model.economics.inflrateconstruction.PreferredUnits.value + NL)
+                elif model.economics.econmodel.value == EconomicModel.SAM_SINGLE_OWNER_PPA:
+                    econ = model.economics
+                    f.write(f"      Economic Model = {econ.econmodel.value.value}{NL}")
+                    for metric in (econ.ProjectNPV, econ.after_tax_irr, econ.wacc, econ.overnight_capital_cost,
+                                   econ.capex_total, econ.interest_during_construction):
+                        f.write(f"      {metric.display_name or metric.Name}: {metric.value:10.2f} {metric.CurrentUnits.value}{NL}")
+                if model.economics.econmodel.value != EconomicModel.SAM_SINGLE_OWNER_PPA:
+                    f.write(f"      Accrued financing during construction:            {model.economics.inflrateconstruction.value*100:10.2f} " + model.economics.inflrateconstruction.PreferredUnits.value + NL)
                 f.write(f"      Project lifetime:                              {model.surfaceplant.plant_lifetime.value:10.0f} " + model.surfaceplant.plant_lifetime.CurrentUnits.value + NL)
 
                 f.write(NL)
@@ -171,6 +178,14 @@ class SUTRAOutputs(Outputs):
                 f.write(f"      Average annual pumping cost:                   {np.average(model.economics.annualpumpingcosts.value):10.2f} " + model.economics.annualpumpingcosts.CurrentUnits.value + NL)
                 f.write(f"      Total average annual O&M costs:                {np.average(model.economics.Coam.value):10.2f} " + model.economics.Coam.CurrentUnits.value + NL)
 
+
+                if model.economics.charging_heat_price.value:
+                    f.write(f"      Average annual storage charging heat cost: {np.mean(model.economics.annual_charging_cost.value):10.2f} {model.economics.annual_charging_cost.CurrentUnits.value}{NL}")
+                if model.economics.has_royalties:
+                    self._print_extended_economics_header(f)
+                    self._print_royalty_results(f, model.economics)
+                if model.economics.econmodel.value == EconomicModel.SAM_SINGLE_OWNER_PPA:
+                    f.write(self.get_sam_cash_flow_profile_output(model))
 
         except BaseException as ex:
             tb = sys.exc_info()[2]

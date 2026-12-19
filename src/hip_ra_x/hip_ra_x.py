@@ -794,7 +794,7 @@ class HIP_RA_X:
 
             raise RuntimeError(msg) from e
 
-    def PrintOutputs(self):
+    def PrintOutputs(self, outputfile=None):
         """
         PrintOutputs writes the standard outputs to the output file.
         """
@@ -823,7 +823,8 @@ class HIP_RA_X:
         # write results to output file and screen
         # ---------------------------------------
         try:
-            outputfile = 'HIP.out' if len(sys.argv) <= 2 else sys.argv[2]
+            if outputfile is None:
+                outputfile = 'HIP.out' if len(sys.argv) <= 2 else sys.argv[2]
 
             def render_default(p: Parameter) -> str:
                 return f'{p.value:10.2f} {p.CurrentUnits.value}'

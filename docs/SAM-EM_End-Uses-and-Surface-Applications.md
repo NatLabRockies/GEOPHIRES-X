@@ -104,6 +104,33 @@ SAM execution.
 
 1. [example_SAM-single-owner-PPA-9_cooling](https://gtp.scientificwebservices.com/geophires?geophires-example-id=example_SAM-single-owner-PPA-9_cooling): Cooling (Direct-Use Heat with Absorption Chiller Surface Application)
 
-## Limitations
+## Heat pumps, district heating and storage
 
-Heat Pump, District Heating, and Reservoir Thermal Energy Storage (SUTRA) surface applications are not currently supported for SAM Economic Models.
+Set `Economic Model, 5` and `End-Use Option, 2`. GEOPHIRES simulates the equipment and passes annual sales and expenses to SAM Single Owner. The heat tariff applies to heat delivered to customers. The same customer deliveries form the denominator of nominal LCOH, including in a year with a zero sale price. Selecting `Royalty Revenue Basis, Heat` applies the contract to the eligible deliveries below. The heat production credit appears separately. For district heating it uses geothermal deliveries under either royalty election.
+
+| Application | Customer sales | Heat eligible for royalties | Operating purchases |
+|---|---|---|---|
+| Heat pump (type 6) | Useful heat at the outlet of the heat pump | Useful outlet heat | Compressor electricity and well-pumping electricity, each at the purchase tariff |
+| District heating (type 7) | All heat supplied to meet network demand | Geothermal deliveries by default, or all customer heat under the contract election | Well-pumping electricity and boiler fuel. Boiler fuel input is the peaker's useful output divided by its efficiency. Network capital and maintenance remain in the project costs. |
+| Reservoir thermal energy storage (type 8, reservoir model 7) | Heat supplied to meet positive SUTRA customer demand | Recovered storage heat delivered to customers | Charging heat, well-pumping electricity and auxiliary boiler fuel |
+
+When `Royalty Revenue Basis` includes heat, set `District Heating Royalty Basis` to the number or label in the table. It applies only to district heating. A district selling 100 GWh at $50/MWh earns $5 million under either election. With 80 GWh of geothermal deliveries, 20 GWh from an auxiliary boiler, and a 4% royalty, the annual payments are:
+
+| District Heating Royalty Basis | Eligible sales | Annual royalty |
+|---|---:|---:|
+| 1 (Geothermal heat, default) | $4,000,000 | $160,000 |
+| 2 (All customer heat) | $5,000,000 | $200,000 |
+
+Set `District Heating Royalty Basis, All customer heat` to include boiler deliveries. The SAM cash-flow report shows annual deliveries by source and the purchases included in fixed O&M. The component rows are explanatory and already included in the SAM totals.
+
+### Storage charging and discharge
+
+`Storage Charging Heat Price` specifies the purchase price of heat injected, in USD/kWh. Its default is zero. Each SUTRA heat-budget interval contributes its actual charging energy and its pump electricity to operating costs. In a discharge interval, the customer buys recovered heat up to the requested load. The auxiliary boiler meets any remaining load. Surplus recovery and injected heat earn no sales revenue or royalty. The model uses the supplied SUTRA simulation and a single heat-sale tariff. The operating profile must span the financing lifetime.
+
+The native SUTRA LCOH calculation also uses metered customer deliveries. It converts both capital and annual operating costs to dollars before discounting. This corrects a historical scale error in which annual operating costs expressed in thousands of dollars were added to capital expressed in millions. Boiler capacity uses peak useful thermal power. The original SUTRA example now reports 6.96 cents/kWh.
+
+### Worked examples
+
+- [Heat-pump royalty input](../tests/examples/example_SAM_heat_pump_royalties.txt) and [case report](../tests/examples/example_SAM_heat_pump_royalties.out).
+- [District-heating royalty input](../tests/examples/example_SAM_district_heating_royalties.txt) and [case report](../tests/examples/example_SAM_district_heating_royalties.out).
+- [SUTRA storage royalty input](../tests/examples/example_SAM_storage_royalties.txt) and [case report](../tests/examples/example_SAM_storage_royalties.out).

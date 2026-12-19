@@ -162,30 +162,22 @@ class HipRaXTestCase(BaseTestCase):
         hip_ra.Calculate()
         assert hip_ra.reservoir_volume.value == hip_ra.reservoir_area.value * hip_ra.reservoir_thickness.value
 
-    @unittest.skip(reason='FIXME: Race condition if tests are run in parallel')
+    def _print_test_report(self, hip_ra):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        report = Path(directory.name, 'HIP.out')
+        hip_ra.PrintOutputs(outputfile=report)
+        return report
+
     def test_standard_outputs(self):
-        """Prints the standard outputs to the output file"""
-
-        hip_ra = self._new_hip_ra_test_instance()
-        hip_ra.PrintOutputs()
-
-        # Assert that the output file is created
-        # ruff: noqa: PTH110
-        assert os.path.exists('HIP.out')
-
-        # Assert that the output file is not empty
-        # ruff: noqa: PTH202
-        assert os.path.getsize('HIP.out') > 0
-
-        # Clean up the output file
-        # ruff: noqa: PTH107
-        os.remove('HIP.out')
+        report = self._print_test_report(self._new_hip_ra_test_instance())
+        self.assertGreater(report.stat().st_size, 0)
 
     def test_converts_units_back(self):
         """Converts Units back to PreferredUnits, if required"""
 
         hip_ra = self._new_hip_ra_test_instance()
-        hip_ra.PrintOutputs()
+        self._print_test_report(hip_ra)
 
         # Assert that the units of all parameters in ParameterDict are converted back to PreferredUnits
         for key in hip_ra.ParameterDict:
@@ -194,7 +186,7 @@ class HipRaXTestCase(BaseTestCase):
 
     def test_updates_output_parameter_units(self):
         hip_ra = self._new_hip_ra_test_instance()
-        hip_ra.PrintOutputs()
+        self._print_test_report(hip_ra)
         # Assert that the units of all parameters in OutputParameterDict are updated to the user-specified units
         for key in hip_ra.OutputParameterDict:
             param: OutputParameter = hip_ra.OutputParameterDict[key]
@@ -216,7 +208,7 @@ class HipRaXTestCase(BaseTestCase):
         """Handles converting output units for all classes of units (TEMPERATURE, DENSITY, etc.)"""
 
         hip_ra: HIP_RA = self._new_hip_ra_test_instance()
-        hip_ra.PrintOutputs()
+        self._print_test_report(hip_ra)
         # Assert that the units of all parameters in OutputParameterDict are converted to the user-specified units
         for key in hip_ra.OutputParameterDict:
             param = hip_ra.OutputParameterDict[key]
@@ -351,7 +343,7 @@ class HipRaXTestCase(BaseTestCase):
         hip_ra.OutputParameterDict['Producible Heat (reservoir)'].PreferredUnits = HeatUnit.J
         hip_ra.OutputParameterDict['Producible Electricity (reservoir)'].PreferredUnits = PowerUnit.W
 
-        hip_ra.PrintOutputs()
+        self._print_test_report(hip_ra)
 
         assert hip_ra.OutputParameterDict['Reservoir Volume (reservoir)'].CurrentUnits == VolumeUnit.KILOMETERS3
         assert hip_ra.OutputParameterDict['Stored Heat (reservoir)'].CurrentUnits == HeatUnit.KJ

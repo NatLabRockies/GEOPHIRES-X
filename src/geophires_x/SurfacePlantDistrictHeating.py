@@ -307,7 +307,7 @@ class SurfacePlantDistrictHeating(SurfacePlant):
                     year_hour += 1
                 demand = np.append(demand, D_sum)
         elif time_interval == 2:  # directly read in the daily values
-            np.demand = self.read_csv(demand_file_name, demand_data_column)
+            demand = self.read_csv(demand_file_name, demand_data_column)
         return demand
 
     def read_csv(self, file_name, data_column) -> np.array:  # data_column starts from 1

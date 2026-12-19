@@ -209,6 +209,10 @@ class AGSOutputs(Outputs.Outputs):
                                     model.surfaceplant.RemainingReservoirHeatContent.value[i],
                                     (model.reserv.InitialReservoirHeatContent.value - model.surfaceplant.RemainingReservoirHeatContent.value[i]) * 100 / model.reserv.InitialReservoirHeatContent.value) + NL)
 
+                    if model.economics.has_royalties:
+                        self._print_extended_economics_header(f)
+                        self._print_royalty_results(f, model.economics)
+
         except BaseException as ex:
             tb = sys.exc_info()[2]
             msg = "Error: GEOPHIRES Failed to write the output file.  Exiting....Line %i" % tb.tb_lineno

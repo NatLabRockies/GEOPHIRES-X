@@ -1,0 +1,26 @@
+# All customer deliveries earn sales revenue. By default only geothermal deliveries earn royalties.
+# To include auxiliary boiler deliveries, uncomment the next line.
+# District Heating Royalty Basis, All customer heat
+Power Plant Type, 7
+Reservoir Model, 4
+Reservoir Depth, 3.5
+Gradient 1, 23.4
+Injection Temperature, 50
+District Heating Demand Option, 1
+District Heating Demand File Name, Examples/cornell_heat_demand.csv
+District Heating Demand Data Time Resolution, 1
+District Heating Demand Data Column Number, 2
+District Heating Road Length, 3
+Peaking Fuel Cost Rate, 0.0273
+Peaking Boiler Efficiency, 0.85
+End-Use Option, 2
+Economic Model, 5
+Construction Years, 2
+Construction CAPEX Schedule, 0.6, 0.4
+Royalty Revenue Basis, Heat
+Royalty Rate Schedule, 0.04 * 10, 0.05
+Royalty Supplemental Payments, 0.1, 0, 0.02
+Starting Heat Sale Price, 0.05
+Ending Heat Sale Price, 0.05
+Royalty Holder Discount Rate, 0.05
+Print Output to Console, 0

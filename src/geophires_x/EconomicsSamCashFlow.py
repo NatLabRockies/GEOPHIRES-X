@@ -7,7 +7,6 @@ import os
 import re
 import sys
 import math
-from functools import lru_cache
 from typing import Any
 
 from PySAM import Singleowner
@@ -19,7 +18,6 @@ _SAM_CASH_FLOW_NAN_STR = 'NaN'
 SAM_CASH_FLOW_CALENDAR_YEAR_ROW_NAME = 'Calendar year'
 
 
-@lru_cache(maxsize=12)
 def _calculate_sam_economics_cash_flow_operational_years(model: Model, single_owner: Singleowner) -> list[list[Any]]:
     log = model.logger
 

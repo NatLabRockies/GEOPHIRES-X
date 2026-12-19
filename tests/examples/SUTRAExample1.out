@@ -13,7 +13,7 @@ Simulation Metadata
 
       End-Use Option: Direct-Use Heat
       Reservoir Model = SUTRA Model
-      Direct-Use heat breakeven price:                     1729.92 cents/kWh
+      Direct-Use heat breakeven price:                        6.96 cents/kWh
       Number of Production Wells:                             1
       Number of Injection Wells:                              1
       Lifetime Average Well Flow Rate:                     16.2 kg/sec
@@ -62,22 +62,22 @@ Simulation Metadata
       Average Auxiliary Heating Production:                0.14 MW
       Average Annual RTES Heating Production:              2.17 GWh/year
       Average Annual Auxiliary Heating Production:         1.21 GWh/year
-      Average Annual Total Heating Production:             3.39 GWh/year
+      Average Annual Total Heating Production:             3.38 GWh/year
       Average Pumping Power:                               2.31 kW
-      Average Annual Electricity Use for Pumping:      20261.85 kWh/yr
+      Average Annual Electricity Use for Pumping:      20263.37 kWh/yr
 
 
                           ***CAPITAL COSTS (M$)***
 
       Drilling and Completion Costs:                       2.09 MUSD
       Drilling and Completion Costs per Well:              1.05 MUSD
-      Auxiliary Heater Cost:                               0.21 MUSD
+      Auxiliary Heater Cost:                               0.08 MUSD
       Pump Cost:                                           0.17 MUSD
-      Total Capital Costs:                                 2.48 MUSD
+      Total Capital Costs:                                 2.35 MUSD
 
 
                 ***OPERATING AND MAINTENANCE COSTS (M$/yr)***
 
-      Average annual auxiliary fuel cost:                 48.59 KUSD/yr
+      Average annual auxiliary fuel cost:                 48.38 KUSD/yr
       Average annual pumping cost:                         1.42 KUSD/yr
-      Total average annual O&M costs:                     50.01 KUSD/yr
+      Total average annual O&M costs:                     49.80 KUSD/yr
