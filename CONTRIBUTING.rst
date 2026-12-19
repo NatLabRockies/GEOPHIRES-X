@@ -334,6 +334,9 @@ It also sets ``date-released`` in `CITATION.cff <CITATION.cff>`__ to the date of
     fix end of files.........................................................Passed
     debug statements (python)................................................Passed
 
+``bump-my-version`` also prints a warning that the ``.cfg`` file format is deprecated.
+The warning is expected: this project keeps its version configuration in ``.bumpversion.cfg``.
+
 Then push both commits and tags to your fork:
 
 .. code-block::
