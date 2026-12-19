@@ -110,14 +110,15 @@ class SurfacePlantSupercriticalOrc(SurfacePlant):
         # calculate electricity & heat production
         self.ElectricityProduced.value, self.HeatExtracted.value, self.HeatProduced.value, HeatExtractedTowardsElectricity = \
         SurfacePlant.electricity_heat_production(self, self.enduse_option.value, self.Availability.value, etau,
-                                                model.wellbores.nprod.value, model.wellbores.prodwellflowrate.value,
+                                                model.wellbores.nprod.value, model.wellbores.operating_flow_rate,
                                                 model.reserv.cpwater.value, model.wellbores.ProducedTemperature.value,
-                                                model.wellbores.Tinj.value, ReinjTemp, self.T_chp_bottom.value,
+                                                model.wellbores.operating_injection_temperature, ReinjTemp, self.T_chp_bottom.value,
                                                  self.enduse_efficiency_factor.value, self.chp_fraction.value)
 
         # subtract pumping power for net electricity and  calculate first law efficiency
         self.NetElectricityProduced.value = self.ElectricityProduced.value - model.wellbores.PumpingPower.value
-        self.FirstLawEfficiency.value = self.NetElectricityProduced.value/HeatExtractedTowardsElectricity
+        self.FirstLawEfficiency.value = self.first_law_efficiency(
+            self.NetElectricityProduced.value, HeatExtractedTowardsElectricity)
 
         # Calculate annual electricity, pum;ping, and heat production
         self.HeatkWhExtracted.value, self.PumpingkWh.value, self.TotalkWhProduced.value, self.NetkWhProduced.value, self.HeatkWhProduced.value = \
