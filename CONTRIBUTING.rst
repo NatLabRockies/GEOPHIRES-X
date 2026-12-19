@@ -322,14 +322,12 @@ This example uses remotes named ``fork`` and ``origin``:
     origin  git@github.com:NREL/python-geophires-x.git (fetch)
     origin  git@github.com:NREL/python-geophires-x.git (push)
 
-Set ``date-released`` in `CITATION.cff <CITATION.cff>`__ to the release date and commit it.
-(``bumpversion`` updates the ``version`` in ``CITATION.cff``, but not the date, and it requires a clean working tree.)
-
-Run ``bumpversion``:
+Run ``bump-my-version`` (installed with the ``development`` extra).
+It also sets ``date-released`` in `CITATION.cff <CITATION.cff>`__ to the date of the version bump:
 
 .. code-block::
 
-    (venv) ➜  python-geophires-x git:(main) bumpversion patch
+    (venv) ➜  python-geophires-x git:(main) bump-my-version bump patch
     ruff.....................................................................Passed
     black....................................................................Passed
     trim trailing whitespace.................................................Passed

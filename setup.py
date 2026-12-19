@@ -96,7 +96,7 @@ setup(
         'development': [
             'tox',
             'pre-commit',
-            'bumpversion',
+            'bump-my-version',
             'sphinx_py3doc_enhanced_theme',
             'opencv-python',  # generate_fervo_project_red_2026_docs
             'jinja2',  # generate_fervo_project_cape_7_md
