@@ -300,6 +300,10 @@ Example-specific web interface deeplinks are listed in the Link column.
      - `example11_AC.txt <tests/examples/example11_AC.txt>`__
      - `.out <tests/examples/example11_AC.out>`__
      - `link <https://gtp.scientificwebservices.com/geophires?geophires-example-id=example11_AC>`__
+   * - Campus combined heating and cooling
+     - `example_campus_heating_cooling.txt <tests/examples/example_campus_heating_cooling.txt>`__
+     - `.out <tests/examples/example_campus_heating_cooling.out>`__
+     - `Model details <docs/combined-heating-cooling.md>`__
    * - SAM Single Owner PPA: Cooling
      - `example_SAM-single-owner-PPA-9_cooling.txt <tests/examples/example_SAM-single-owner-PPA-9_cooling.txt>`__
      - `.out <tests/examples/example_SAM-single-owner-PPA-9_cooling.out>`__

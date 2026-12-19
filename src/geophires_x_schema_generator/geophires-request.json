@@ -1180,13 +1180,13 @@
       ]
     },
     "Power Plant Type": {
-      "description": "Specify the type of physical plant. 1: Subcritical ORC; 2: Supercritical ORC; 3: Single-Flash; 4: Double-Flash; 5: Absorption Chiller; 6: Heat Pump; 7: District Heating; 8: Reservoir Thermal Energy Storage; 9: Industrial",
+      "description": "Specify the type of physical plant. 1: Subcritical ORC; 2: Supercritical ORC; 3: Single-Flash; 4: Double-Flash; 5: Absorption Chiller; 6: Heat Pump; 7: District Heating; 8: Reservoir Thermal Energy Storage; 9: Industrial; 10: Combined Heating and Cooling",
       "type": "integer",
       "units": null,
       "category": "Surface Plant",
       "default": 1,
       "minimum": 1,
-      "maximum": 9,
+      "maximum": 10,
       "enum_values": [
         {
           "name": "SUB_CRITICAL_ORC",
@@ -1232,6 +1232,11 @@
           "name": "INDUSTRIAL",
           "value": "Industrial",
           "int_value": 9
+        },
+        {
+          "name": "HEATING_AND_COOLING",
+          "value": "Combined Heating and Cooling",
+          "int_value": 10
         }
       ]
     },
@@ -1396,6 +1401,24 @@
       "default": 0.0,
       "minimum": -180,
       "maximum": 180
+    },
+    "Absorption Chiller COP": {
+      "description": "Specify the coefficient of performance (COP) of the absorption chiller",
+      "type": "number",
+      "units": "",
+      "category": "Surface Plant",
+      "default": 0.7,
+      "minimum": 0.1,
+      "maximum": 1.5
+    },
+    "Heat Allocation to Chiller": {
+      "description": "Percentage of extracted geothermal heat sent to the absorption chiller.",
+      "type": "number",
+      "units": "%",
+      "category": "Surface Plant",
+      "default": 50.0,
+      "minimum": 0.0,
+      "maximum": 100.0
     },
     "Dead-state Pressure": {
       "description": "",

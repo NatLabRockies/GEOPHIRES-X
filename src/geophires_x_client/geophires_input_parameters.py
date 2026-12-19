@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 import os
 import tempfile
@@ -137,24 +138,16 @@ class ImmutableGeophiresInputParameters(GeophiresInputParameters):
         if not isinstance(self.params, MappingProxyType):
             object.__setattr__(self, 'params', MappingProxyType(self.params))
 
+    def cache_key(self) -> tuple:
+        """Return a content key that can be compared across Python processes."""
+        base_file = self.from_file_path
+        if self.from_file_path and self.from_file_path.exists():
+            base_file = hashlib.sha256(self.from_file_path.read_bytes()).digest()
+        return frozenset(self.params.items()), base_file
+
     @override
     def __hash__(self) -> int:
-        """
-        Computes a hash based on the content of the parameters.
-        If a base file is used, its content is read and hashed to ensure
-        the hash reflects a true snapshot of all inputs.
-        """
-        param_hash = hash(frozenset(self.params.items()))
-
-        file_content_hash = None
-        # self.from_file_path is now guaranteed to be a Path object or None
-        if self.from_file_path and self.from_file_path.exists():
-            file_content_hash = hash(self.from_file_path.read_bytes())
-        else:
-            # Hash the path itself if it's None or doesn't exist.
-            file_content_hash = hash(self.from_file_path)
-
-        return hash((param_hash, file_content_hash))
+        return hash(self.cache_key())
 
     def __deepcopy__(self, memo):
         """

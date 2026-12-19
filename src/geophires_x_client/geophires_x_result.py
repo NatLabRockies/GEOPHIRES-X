@@ -103,6 +103,7 @@ class GeophiresXResult:
             'EXTENDED ECONOMICS': [
                 'Adjusted Project LCOE (after incentives, grants, AddOns,etc)',
                 'Adjusted Project LCOH (after incentives, grants, AddOns,etc)',
+                'Adjusted Project LCOC (after incentives, grants, AddOns,etc)',
                 'Adjusted Project CAPEX (after incentives, grants, AddOns, etc)',
                 'Adjusted Project OPEX (after incentives, grants, AddOns, etc)',
                 'Project NPV   (including AddOns)',

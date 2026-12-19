@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 import pandas as pd
+from geophires_x.OptionList import PlantType
 from geophires_x.Outputs import Outputs
 from geophires_x.OutputsUtils import OutputTableItem
 
@@ -34,7 +35,13 @@ class OutputsAddOns(Outputs):
                 if model.economics.LCOE.value > -999.0:
                     f.write(f"      Adjusted Project LCOE (after incentives, grants, AddOns,etc):     {model.economics.LCOE.value:10.2f} " + model.economics.LCOE.PreferredUnits.value + NL)
                     addon_results.append(OutputTableItem('Adjusted Project LCOE (after incentives, grants, AddOns,etc)', '{0:10.2f}'.format(model.economics.LCOE.value), model.economics.LCOE.PreferredUnits.value))
-                if model.economics.LCOH.value > -999.0:
+                combined = model.surfaceplant.plant_type.value == PlantType.HEATING_AND_COOLING
+                if combined:
+                    for name, cost in [('LCOH', model.addeconomics.LCOH), ('LCOC', model.addeconomics.LCOC)]:
+                        label = f'Adjusted Project {name} (after incentives, grants, AddOns,etc)'
+                        f.write(f'      {label}:     {cost.value:10.2f} {cost.CurrentUnits.value}{NL}')
+                        addon_results.append(OutputTableItem(label, f'{cost.value:10.2f}', cost.CurrentUnits.value))
+                elif model.economics.LCOH.value > -999.0:
                     f.write(f"      Adjusted Project LCOH (after incentives, grants, AddOns,etc):     {model.economics.LCOH.value:10.2f} " + model.economics.LCOH.PreferredUnits.value + NL)
                     addon_results.append(OutputTableItem('Adjusted Project LCOH (after incentives, grants, AddOns,etc)', '{0:10.2f}'.format(model.economics.LCOH.value), model.economics.LCOH.PreferredUnits.value))
                 f.write(f"      Adjusted Project CAPEX (after incentives, grants, AddOns, etc):   {model.addeconomics.AdjustedProjectCAPEX.value:10.2f} " + model.addeconomics.AdjustedProjectCAPEX.PreferredUnits.value + NL)
@@ -49,7 +56,8 @@ class OutputsAddOns(Outputs):
                 addon_results.append(OutputTableItem('Project VIR=PI=PIR (including AddOns)', '{0:10.2f}'.format(model.addeconomics.ProjectVIR.value), ''))
                 f.write(f"      Project MOIC  (including AddOns):                                 {model.addeconomics.ProjectMOIC.value:10.2f}" + NL)
                 addon_results.append(OutputTableItem('Project MOIC (including AddOns)', '{0:10.2f}'.format(model.addeconomics.ProjectMOIC.value), ''))
-                if model.addeconomics.AddOnCAPEXTotal.value + model.addeconomics.AddOnOPEXTotalPerYear.value != 0:
+                addon_df = pd.DataFrame()
+                if combined or model.addeconomics.AddOnCAPEXTotal.value + model.addeconomics.AddOnOPEXTotalPerYear.value != 0:
                     f.write(f"      Total Add-on CAPEX:                                               {model.addeconomics.AddOnCAPEXTotal.value:10.2f} " + model.addeconomics.AddOnCAPEXTotal.PreferredUnits.value + NL)
                     addon_results.append(OutputTableItem('Total Add-on CAPEX', '{0:10.2f}'.format(model.addeconomics.AddOnCAPEXTotal.value), model.addeconomics.AddOnCAPEXTotal.PreferredUnits.value))
                     f.write(f"      Total Add-on OPEX:                                                {model.addeconomics.AddOnOPEXTotalPerYear.value:10.2f} " + model.addeconomics.AddOnOPEXTotalPerYear.PreferredUnits.value + NL)
@@ -65,21 +73,27 @@ class OutputsAddOns(Outputs):
 
                     ae = model.addeconomics
 
-                    # Build the data frame to hold the SDAC result profile
-                    addon_df = pd.DataFrame()
+                    # Combined projects report construction and every operating year on the same timeline.
+                    construction = [0.0] * model.surfaceplant.construction_years.value if combined else []
+                    years = len(construction) + model.surfaceplant.plant_lifetime.value
+                    elec_revenue = construction + list(ae.AddOnElecRevenue.value)
+                    heat_revenue = construction + list(ae.AddOnHeatRevenue.value)
+                    addon_revenue = construction + list(ae.AddOnRevenue.value)
+                    prices = model.economics if combined else ae
+
                     # add the columns as needed based on the output.
                     # Note that the correct format for that column is stashed in the title of that column
                     # so that it can be used in the write statement.
-                    addon_df[f'Year|:2.0f'] = [i for i in range(1, (model.surfaceplant.plant_lifetime.value + 1))]
-                    addon_df[f'Electricity:Price ({ae.ElecPrice.PreferredUnits.value})|:10.2f'] = ae.ElecPrice.value
-                    addon_df[f'Electricity:Revenue ({ae.AddOnElecRevenue.PreferredUnits.value})|:10.2f'] = ae.AddOnElecRevenue.value
-                    addon_df[f'Heat:Price ({ae.HeatPrice.PreferredUnits.value})|:10.2f'] = ae.HeatPrice.value
-                    addon_df[f'Heat:Revenue ({ae.AddOnHeatRevenue.PreferredUnits.value})|:10.2f'] = ae.AddOnHeatRevenue.value
-                    addon_df[f'Add-on:Revenue ({ae.AddOnRevenue.PreferredUnits.value})|:10.2f'] = ae.AddOnRevenue.value
-                    addon_df[f'Add-on:Cash Flow ({ae.AddOnCashFlow.PreferredUnits.value})|:10.2f'] = ae.AddOnCashFlow.value[0:len(ae.AddOnCashFlow.value) - 1]
-                    addon_df[f'Add-on:Cumulative Cash Flow ({ae.AddOnCummCashFlow.PreferredUnits.value})|:10.2f'] = ae.AddOnCummCashFlow.value[0:len(ae.AddOnCummCashFlow.value) - 1]
-                    addon_df[f'Project:Cash Flow ({ae.ProjectCashFlow.PreferredUnits.value})|:10.2f'] = ae.ProjectCashFlow.value[0:len(ae.ProjectCashFlow.value) - 1]
-                    addon_df[f'Project:Cumulative Cash Flow ({ae.ProjectCummCashFlow.PreferredUnits.value})|:10.2f'] = ae.ProjectCummCashFlow.value[0:len(ae.ProjectCummCashFlow.value) - 1]
+                    addon_df[f'Year|:2.0f'] = range(1, years + 1)
+                    addon_df[f'Electricity:Price ({ae.ElecPrice.PreferredUnits.value})|:10.2f'] = prices.ElecPrice.value
+                    addon_df[f'Electricity:Revenue ({ae.AddOnElecRevenue.PreferredUnits.value})|:10.2f'] = elec_revenue
+                    addon_df[f'Heat:Price ({ae.HeatPrice.PreferredUnits.value})|:10.2f'] = prices.HeatPrice.value
+                    addon_df[f'Heat:Revenue ({ae.AddOnHeatRevenue.PreferredUnits.value})|:10.2f'] = heat_revenue
+                    addon_df[f'Add-on:Revenue ({ae.AddOnRevenue.PreferredUnits.value})|:10.2f'] = addon_revenue
+                    addon_df[f'Add-on:Cash Flow ({ae.AddOnCashFlow.PreferredUnits.value})|:10.2f'] = ae.AddOnCashFlow.value[:years]
+                    addon_df[f'Add-on:Cumulative Cash Flow ({ae.AddOnCummCashFlow.PreferredUnits.value})|:10.2f'] = ae.AddOnCummCashFlow.value[:years]
+                    addon_df[f'Project:Cash Flow ({ae.ProjectCashFlow.PreferredUnits.value})|:10.2f'] = ae.ProjectCashFlow.value[:years]
+                    addon_df[f'Project:Cumulative Cash Flow ({ae.ProjectCummCashFlow.PreferredUnits.value})|:10.2f'] = ae.ProjectCummCashFlow.value[:years]
 
                     f.write(NL)
                     f.write(NL)
@@ -102,10 +116,9 @@ class OutputsAddOns(Outputs):
                             ")       (" + ae.ProjectCashFlow.PreferredUnits.value +
                             ")        (" + ae.ProjectCummCashFlow.PreferredUnits.value + ")\n")
                     # running years...
-                    for ii in range(0, (
-                        model.surfaceplant.construction_years.value + model.surfaceplant.plant_lifetime.value - 1), 1):
+                    for ii in range(years):
                         f.write(
-                            f"   {ii + 1:3.0f}    {model.economics.ElecPrice.value[ii]:5.3f}   {model.addeconomics.AddOnElecRevenue.value[ii]:5.4f}        {model.economics.HeatPrice.value[ii]:5.3f}   {model.addeconomics.AddOnHeatRevenue.value[ii]:5.4f}        {model.addeconomics.AddOnRevenue.value[ii]:5.2f}        {model.addeconomics.AddOnCashFlow.value[ii]:5.2f}     {model.addeconomics.AddOnCummCashFlow.value[ii]:5.2f}        {model.addeconomics.ProjectCashFlow.value[ii]:5.2f}           {model.addeconomics.ProjectCummCashFlow.value[ii]:5.2f}\n")
+                            f"   {ii + 1:3.0f}    {model.economics.ElecPrice.value[ii]:5.3f}   {elec_revenue[ii]:5.4f}        {model.economics.HeatPrice.value[ii]:5.3f}   {heat_revenue[ii]:5.4f}        {addon_revenue[ii]:5.2f}        {model.addeconomics.AddOnCashFlow.value[ii]:5.2f}     {model.addeconomics.AddOnCummCashFlow.value[ii]:5.2f}        {model.addeconomics.ProjectCashFlow.value[ii]:5.2f}           {model.addeconomics.ProjectCummCashFlow.value[ii]:5.2f}\n")
 
         except BaseException as ex:
             tb = sys.exc_info()[2]

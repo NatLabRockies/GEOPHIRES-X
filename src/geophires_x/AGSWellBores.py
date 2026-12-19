@@ -24,7 +24,6 @@ import h5py
 import scipy
 from scipy.interpolate import interpn, interp1d
 from scipy import signal
-import itertools as itern
 
 from .WellBores import WellBores, RameyCalc, ProdPressureDropAndPumpingPowerUsingIndexes, WellPressureDrop, \
     ProdPressureDropsAndPumpingPowerUsingImpedenceModel
@@ -91,34 +90,31 @@ class data:
             self.kWe_avg = self.We * self.GWhr / (1000. * self.time[-1] * 86400. * 365.)
             self.kWt_avg = self.Wt * self.GWhr / (1000. * self.time[-1] * 86400. * 365.)
 
-            # dim = Mdot x L2 x L1 x grad x D x Tinj x k x time
-            self.shape = (
-                len(self.mdot),
-                len(self.L2),
-                len(self.L1),
-                len(self.grad),
-                len(self.D),
-                len(self.Tinj),
-                len(self.k),
-                len(self.time))
-            self.Tout = self.__uncompress(file, output_loc, "Tout")
-            self.Pout = self.__uncompress(file, output_loc, "Pout")
+            # SVD columns follow the finite runs in C order. Missing runs have no column.
+            valid = np.isfinite(self.We)
+            self._run_columns = np.full(self.We.shape, -1, dtype=np.int32)
+            self._run_columns[valid] = np.arange(np.count_nonzero(valid), dtype=np.int32)
+            self._temperature_factors = self._read_factors(file[output_loc + "Tout"])
+            self._pressure_factors = self._read_factors(file[output_loc + "Pout"])
 
         self.CP_fluid = "CO2"
         if fluid == "H2O":
             self.CP_fluid = "H2O"
 
-    def __uncompress(self, file, output_loc, state):
-        U = file[output_loc + state + "/" + "U"][:]
-        sigma = file[output_loc + state + "/" + "sigma"][:]
-        Vt = file[output_loc + state + "/" + "Vt"][:]
-        M_k = np.dot(U, np.dot(np.diag(sigma), Vt))
+    @staticmethod
+    def _read_factors(group):
+        coefficients = group["Vt"][:]
+        coefficients *= group["sigma"][:][:, None]
+        return group["U"][:], coefficients
 
-        shape = self.shape
-        valid_runs = np.argwhere(np.isfinite(self.We.flatten()))[:, 0]
-        M_k_full = np.full((shape[-1], np.prod(shape[:-1])), np.nan)
-        M_k_full[:, valid_runs] = M_k
-        return np.reshape(M_k_full.T, shape)
+    def _interpolate_state(self, factors, columns, axes, points):
+        # Reconstruct only this cell's corner histories (at most 2**7 runs).
+        basis, coefficients = factors
+        runs = columns.ravel()
+        valid = runs >= 0
+        histories = np.full((runs.size, self.time.size), np.nan)
+        histories[valid] = (basis @ coefficients[:, runs[valid]]).T
+        return interpn(axes, histories.reshape(columns.shape + (self.time.size,)), points)
 
     def interp_outlet_states(self, point):
         """
@@ -126,18 +122,17 @@ class data:
         param: point: tuple of (mdot, L2, L1, grad, D, Tinj, k)
         :return: Tout, Pout
         """
-        points = list(itern.product(
-            (point[0],),
-            (point[1],),
-            (point[2],),
-            (point[3],),
-            (point[4],),
-            (point[5],),
-            (point[6],),
-            self.time))
         try:
-            Tout = interpn(self.ivars, self.Tout, points)
-            Pout = interpn(self.ivars, self.Pout, points)
+            # Select the same bracketing cell as linear interpn, including at the upper endpoint.
+            cell = []
+            for axis, value in zip(self.ivars[:-1], point):
+                lower = max(0, min(np.searchsorted(axis, value, side="right") - 1, len(axis) - 2))
+                cell.append(slice(lower, lower + 2))
+            columns = self._run_columns[tuple(cell)]
+            axes = tuple(axis[span] for axis, span in zip(self.ivars, cell)) + (self.time,)
+            points = [(*point, t) for t in self.time]
+            Tout = self._interpolate_state(self._temperature_factors, columns, axes, points)
+            Pout = self._interpolate_state(self._pressure_factors, columns, axes, points)
 
         except BaseException as ex:
             print(str(ex))
