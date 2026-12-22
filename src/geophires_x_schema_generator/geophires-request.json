@@ -1317,7 +1317,7 @@
       "maximum": 15000.0
     },
     "Electricity Rate": {
-      "description": "Price of electricity to calculate pumping costs in direct-use heat only mode or revenue from electricity sales in CHP mode.",
+      "description": "Price paid for purchased electricity, such as power for circulation pumps and heat pumps. For revenue from electricity sales, use Starting Electricity Sale Price.",
       "type": "number",
       "units": "USD/kWh",
       "category": "Surface Plant",

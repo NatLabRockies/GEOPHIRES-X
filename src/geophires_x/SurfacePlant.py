@@ -397,8 +397,8 @@ class SurfacePlant:
             PreferredUnits=EnergyCostUnit.DOLLARSPERKWH,
             CurrentUnits=EnergyCostUnit.DOLLARSPERKWH,
             ErrMessage="assume default electricity rate ($0.07/kWh)",
-            ToolTipText="Price of electricity to calculate pumping costs in direct-use heat only mode or revenue "
-                        "from electricity sales in CHP mode."
+            ToolTipText="Price paid for purchased electricity, such as power for circulation pumps and heat pumps. "
+                        "For revenue from electricity sales, use Starting Electricity Sale Price."
         )
         self.heat_price = self.ParameterDict[self.heat_price.Name] = floatParameter(
             "Heat Rate",
