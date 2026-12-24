@@ -163,6 +163,21 @@ def after_tax_irr_parameter() -> OutputParameter:
     )
 
 
+def after_tax_mirr_parameter() -> OutputParameter:
+    return OutputParameter(
+        Name='After-tax MIRR',
+        UnitType=Units.PERCENT,
+        CurrentUnits=PercentUnit.PERCENT,
+        PreferredUnits=PercentUnit.PERCENT,
+        ToolTipText='The After-tax MIRR (modified internal rate of return) for SAM Economic Models, calculated from '
+        'the same after-tax cash flow as After-tax IRR and Project NPV. Negative cash flows are discounted and '
+        'positive cash flows are compounded at the nominal discount rate, which is used as both the finance rate and '
+        'the reinvestment rate, so MIRR exceeds the nominal discount rate exactly when Project NPV is positive. '
+        'Unlike IRR, MIRR has a unique value and does not assume that returns are reinvested at the IRR itself. '
+        'See https://numpy.org/numpy-financial/latest/mirr.html.',
+    )
+
+
 def real_discount_rate_parameter() -> OutputParameter:
     return OutputParameter(
         Name="Real Discount Rate",

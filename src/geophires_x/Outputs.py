@@ -317,6 +317,13 @@ class Outputs:
                     if not math.isnan(irr_output_param.value) else 'NaN'
                 f.write(f'      {irr_field_label}{irr_display_value} {irr_output_param.CurrentUnits.value}\n')
 
+                if is_sam_econ_model:
+                    mirr_output_param: OutputParameter = econ.after_tax_mirr
+                    mirr_field_label = Outputs._field_label(mirr_output_param.display_name, 49)
+                    mirr_display_value = f'{mirr_output_param.value:10.2f}' \
+                        if not math.isnan(mirr_output_param.value) else 'NaN'
+                    f.write(f'      {mirr_field_label}{mirr_display_value} {mirr_output_param.CurrentUnits.value}\n')
+
                 f.write(f'      {econ.ProjectVIR.display_name}:                              {econ.ProjectVIR.value:10.2f}\n')
                 f.write(f'      {econ.ProjectMOIC.display_name}:                                    {econ.ProjectMOIC.value:10.2f}\n')
 
