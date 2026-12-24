@@ -716,7 +716,7 @@ warns when the plant entering temperature exceeds the critical temperature.
 | Setting | 100 MWe-class superhot EGS modeled on Cape Station Phase I | Newberry NOAK scenario (SHR-3 with the coupled model and longer laterals) | 200 °C EGS well at 36.7 °C/km, pumped |
 | Reservoir | 450 °C, 30 MPa at 3.5 km; Gringarten with variable heat capacity | 450 °C at 4 km; Gringarten with variable heat capacity | 200 °C at 5.12 km; Gringarten |
 | Operating point | 10 MPa target → 44.8 kg/s per well | 60 kg/s prescribed | 60 kg/s prescribed |
-| Initial wellhead | 10.12 MPa, 318 °C, 2764 kJ/kg (vapor, 41 kJ/kg superheat) | 21.2 MPa, 389 °C, 2675 kJ/kg (vapor) | 1.65 MPa, 191 °C, liquid |
+| Initial wellhead | 10.11 MPa, 318 °C, 2764 kJ/kg (vapor, 41 kJ/kg superheat) | 21.2 MPa, 389 °C, 2675 kJ/kg (vapor) | 1.65 MPa, 191 °C, liquid |
 | Pump | none (self-flowing 100 %) | none | 600 m, 0.44 MW per well |
 | Plant policy / path | cycle-only / coupled-wellbore flash | cycle-only / binary | correlation-first / ORC correlation |
 | Wells, redrilling | 5 production, 3 redrills | 2 production, 2 redrills | 12 production, 1 redrill |
