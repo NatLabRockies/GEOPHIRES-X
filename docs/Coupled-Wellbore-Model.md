@@ -127,12 +127,17 @@ _Figure 2. Geometry and governing equations. All quantities are per production w
 wellbore radius `r_w`:
 
 ```
-ΔP_res = μ · ṁ · ln(r_e / r_w) / (2π · ρ · k·b)          P_bh = P_res − ΔP_res
+ΔP_res = μ · ṁ · [ln(r_e / r_w) + S] / (2π · ρ · k·b)          P_bh = P_res − ΔP_res
 ```
 
 - `k·b` is the feedzone transmissivity (permeability–thickness product).
 - `r_w` is half the casing inner diameter (Production Well Diameter).
 - `r_e` is derived from the reservoir volume (3.2).
+- `S` is the skin factor (Coupled Wellbore Skin Factor, 0 by default): positive for a damaged zone around the well,
+  negative for a stimulated one (van Everdingen, 1953). It also stands in for a fractured well: a vertical fracture of
+  half-length `x_f` with infinite conductivity behaves as a wellbore of radius `x_f / 2`, which is
+  `S = ln(2 r_w / x_f)` (Prats, 1961), about −5.5 for a 50 m half-length and a 0.1 m wellbore radius.
+  `ln(r_e / r_w) + S` must be positive.
 
 **Fluid properties.** The drawdown formula holds for constant `μ` and `ρ`. Steam-like and supercritical fluid expands
 as its pressure falls toward the well, so both change along the way. Coupled Wellbore Inflow Property Model sets how
@@ -148,7 +153,7 @@ _Pseudo-pressure (1 and 2)._ Steady radial Darcy flow of a fluid whose propertie
 form of the real-gas pseudo-pressure relation of gas-well analysis (Al-Hussainy et al., 1966):
 
 ```
-ṁ · ln(r_e / r_w) / (2π · k·b) = ∫ (ρ/μ) dP,  from P_bh to P_res
+ṁ · [ln(r_e / r_w) + S] / (2π · k·b) = ∫ (ρ/μ) dP,  from P_bh to P_res
 ```
 
 `ρ/μ` comes from CoolProp along the path, in pressure steps of at most 0.05 MPa down to 0.1 MPa, and `P_bh` is the
@@ -202,12 +207,11 @@ fails if `P_bh` < 0.5 MPa.
 **Idealizations:**
 
 - steady state, with no transient or pseudo-steady-state term;
-- no skin factor and no non-Darcy (turbulent) term;
+- no non-Darcy (turbulent) term, and no skin unless Coupled Wellbore Skin Factor is given;
 - single-phase flow in the reservoir;
 - no hydrostatic correction between the reservoir pressure datum and the feedzone.
 
-The package calls the result "an idealized upper bound" on deliverability. It also offers a skin factor (R3), which
-GEOPHIRES does not expose yet.
+The package calls the result "an idealized upper bound" on deliverability.
 
 ### 2.2 Wellbore flow
 
@@ -396,7 +400,7 @@ The model reuses standard GEOPHIRES parameters wherever their meaning is the sam
 |---|---|---|
 | Reservoir model temperature history (`Tresoutput`) | far-field temperature `T_res(t)` | any thermal reservoir model; redrilled by the standard wellbore pass (3.5) |
 | Reservoir Hydrostatic Pressure (or the built-in correlation) × Overpressure Percentage | far-field pressure `P_res,0` | history `P_res(t)` from the standard Overpressure Depletion Rate mechanism |
-| Productivity Index | transmissivity `k·b = PI · μ · ln(r_e/r_w) / (2π ρ)`, with μ, ρ at (P_res,0, T_res,0) | the well's productivity at small drawdown (3.4), unless Coupled Wellbore Feedzone Transmissivity is given; see R2 |
+| Productivity Index | transmissivity `k·b = PI · μ · [ln(r_e/r_w) + S] / (2π ρ)`, with μ, ρ of the fluid the index refers to: by default the reservoir fluid at (P_res,0, T_res,0) | the well's productivity at small drawdown (3.4), unless Coupled Wellbore Feedzone Transmissivity is given; see R2 |
 | Fracture Height | feedzone thickness `b` | used for `r_e` only |
 | Calculated reservoir volume ÷ Number of Production Wells | `r_e = √(V_well / (π b))` | must exceed 2 `r_w`; see R3 |
 | Reservoir Depth | well depth (feedzone) | rounded to whole integration steps |
@@ -440,6 +444,9 @@ a constant heat capacity is used across the peak. With other wellbore models, GE
 |---|---|---|
 | Coupled Wellbore Feedzone Transmissivity | −1 (derive from PI) | `k·b` in md·m, as in Scott (2026) |
 | Coupled Wellbore Inflow Property Model | 1 (pseudo-pressure) | 1 pseudo-pressure / 2 pseudo-pressure-isothermal / 3 upstream (2.1) |
+| Coupled Wellbore Skin Factor | 0 | skin factor `S`, added to `ln(r_e/r_w)` (2.1) |
+| Coupled Wellbore Productivity Index Reference Fluid | 1 (reservoir-fluid) | 1 reservoir-fluid / 2 liquid-water: the fluid whose `ρ/μ` converts Productivity Index to `k·b` (3.4) |
+| Coupled Wellbore Productivity Index Reference Temperature | 200 °C | temperature of that liquid water, taken at `P_res,0` |
 | Coupled Wellbore Casing Roughness | 4.6×10⁻⁵ m | absolute roughness for Swamee–Jain |
 | Coupled Wellbore Heat Loss Coefficient | 2.5 W/m/K | `U` per metre of well |
 | Coupled Wellbore Integration Step | 10 m | march step Δz (whole metres) |
@@ -454,7 +461,8 @@ a constant heat capacity is used across the peak. With other wellbore models, GE
 | Coupled Wellbore Plant Policy | 1 (cycle-only) | 1 cycle-only / 2 correlation-first / 3 best-output (4) |
 | Coupled Wellbore ORC Maximum Wellhead Temperature | 245 °C | ORC/double-flash boundary for liquid wellheads (4) |
 
-The inflow property model, the two pump parameters and the plant policy take the number of a value or its name:
+The inflow property model, the Productivity Index reference fluid, the two pump parameters and the plant policy take
+the number of a value or its name:
 `Coupled Wellbore Plant Policy, 3` and `Coupled Wellbore Plant Policy, best-output` are the same input.
 
 ### 3.4 Operating point and flow rate
@@ -480,6 +488,34 @@ so it is the productivity of the well at a small drawdown. Where `ρ/μ` changes
 delivers a different flow per unit drawdown. In SHR-4 the input of 0.35 kg/s/bar gives 44.8 kg/s at 15.1 MPa drawdown,
 an effective 0.30 kg/s/bar, because the expanding fluid loses a third of its mobility on the way to the well (2.1).
 With the upstream inflow properties the same input gives 71.4 kg/s at 11.5 MPa, an effective 0.62 kg/s/bar. See R2.
+
+**The fluid a Productivity Index refers to.** The conversion multiplies the index by `μ/ρ`, so it depends on the fluid
+the index was measured or assumed for. Coupled Wellbore Productivity Index Reference Fluid says which:
+
+- `reservoir-fluid` (1, the default): the fluid at the far-field state, as above.
+- `liquid-water` (2): liquid water at Coupled Wellbore Productivity Index Reference Temperature (200 °C by default) and
+  the far-field pressure, for an index taken from a liquid-water well.
+
+The two agree for a liquid-water reservoir at the reference temperature. They differ where the reservoir fluid is
+steam-like or supercritical, which is less dense for its viscosity than liquid water:
+
+| Fluid | `ρ/μ` (10⁶ s/m²) | Liquid water at 200 °C relative to it |
+|---|---|---|
+| liquid water, 200 °C, 30 MPa | 6.25 | |
+| 450 °C, 30 MPa (SHR-4) | 4.77 | 1.31 |
+| 450 °C, 20 MPa | 2.81 | 2.24 |
+| 450 °C, 16.1 MPa (IDDP-1) | 2.16 | 2.93 |
+
+A liquid-water index converted with the reservoir fluid therefore gives a transmissivity that is too high by the
+last column. In SHR-4 the index of 0.35 kg/s/bar is 999 md·m for the reservoir fluid and 763 md·m for liquid water at
+200 °C, and the well then delivers 36.2 kg/s in place of 44.8. GEOPHIRES warns, with both transmissivities, when the
+reservoir fluid is not liquid water and the input does not say which fluid the index refers to. Coupled Wellbore
+Feedzone Transmissivity avoids the question and is the recommended input for such reservoirs.
+
+**Skin and the Productivity Index.** A Productivity Index is that of the well with its skin, so the skin factor is part
+of the conversion (3.2). With an index given, the skin factor changes the transmissivity the index implies and leaves
+the flow rate as it was. With a transmissivity given, it changes the drawdown: at SHR-4's 1000 md·m, a skin of +5 lowers
+the flow rate from 44.8 to 30.4 kg/s, and a skin of −5 raises it to 79.8 kg/s.
 
 ### 3.5 Time discretization, redrilling and interpolation
 
@@ -720,7 +756,9 @@ percent; **medium** matters in some regimes; **low** is a numerical or reporting
 
 ## 8 Questions for reviewers
 
-Each question lists the current assumption and the decision it informs.
+Each question lists the current assumption and the decision it informs. "The review" is the subject-matter-expert
+review of this page in
+[pull request 189](https://github.com/softwareengineerprogrammer/GEOPHIRES/pull/189#issuecomment-7519026559).
 
 - **R1 (inflow property state).** Darcy `ρ` and `μ` are integrated along the isenthalpic path from the far field to
   the well (2.1, K4). Scott (2026) evaluates them at (far-field P, feedzone T) and finds that transmissivities
@@ -730,15 +768,20 @@ Each question lists the current assumption and the decision it informs.
   well: isenthalpic, isothermal, or something between that depends on how long the well has flowed? Does the better
   agreement of the single-state calibration point to something the radial model leaves out, such as fracture flow near
   the well?
-- **R2 (PI → transmissivity).** Users specify a Productivity Index measured or assumed for liquid conditions. It is
-  converted to `k·b` at the far-field state, so it is the well's productivity at a small drawdown, and the solved well
-  delivers less per bar where the fluid expands (SHR-4: effective PI 0.30 against 0.35 input). Is that the right
-  reading of a Productivity Index for a superhot well, or should superhot decks specify transmissivity directly?
-- **R3 (drainage geometry).** `r_e` is the radius of a cylinder of height equal to the fracture height holding one well's
-  share of the reservoir volume, and the inflow is radial. Is radial inflow to a vertical well a defensible proxy for
-  flow from a stimulated fracture network into a (often horizontal) EGS producer? If not, what effective geometry would
-  you use? As an option, superhot-wellbore now accepts a skin factor, added to ln(r_e/r_w). GEOPHIRES does not expose
-  it yet.
+- **R2 (PI → transmissivity).** _Decided:_ Coupled Wellbore Feedzone Transmissivity is the recommended input for
+  superhot reservoirs. A Productivity Index is converted to `k·b` with the `ρ/μ` of the fluid it refers to (3.4): by
+  default the reservoir fluid at the far-field state, which makes it the well's productivity at a small drawdown, or
+  liquid water. GEOPHIRES warns when the reservoir fluid is not liquid water and the input does not say which. The
+  review points out that Productivity Index inputs are usually based on liquid water, and that converting one with
+  superhot far-field properties inflates `k·b`: by a factor of 1.3 at 450 °C and 30 MPa and of 2.9 at IDDP-1's
+  16 MPa. The solved well still delivers less per bar where the fluid expands (SHR-4: effective PI 0.30 against 0.35
+  input).
+- **R3 (drainage geometry).** _Decided:_ radial inflow with a skin factor. `r_e` is the radius of a cylinder of height
+  equal to the fracture height holding one well's share of the reservoir volume. Coupled Wellbore Skin Factor is added
+  to `ln(r_e/r_w)` and can stand in for a fractured well (2.1). The review judges this the right level of detail for
+  now: `r_e` sits inside a logarithm (`ln(500/0.1)` = 8.5 against `ln(150/0.1)` = 7.3), and how well the fractures
+  connect to the well matters more. A multi-fracture inflow model for a lateral EGS producer is deferred until field
+  data constrain the fraction of fractures that flow.
 - **R4 (two-phase momentum).** No acceleration term, homogeneous no-slip flow, mixture friction (K5). For self-flowing
   superhot and flashing wells, is the error acceptable for techno-economic screening, or should drift-flux (e.g. Shi
   et al., 2005) and the acceleration term be prioritized?
@@ -811,6 +854,8 @@ python src/geophires_docs/generate_coupled_wellbore_docs_figures.py
 - Ingason, K., Kristjánsson, V., Einarsson, K. (2014). Design and development of the discharge system of IDDP-1.
   _Geothermics_ 49, 58–65.
 - Nathenson, M. (1974). Flashing flow in hot-water geothermal wells. _J. Res. U.S. Geol. Surv._ 2(6), 743–751.
+- Prats, M. (1961). Effect of vertical fractures on reservoir behavior: incompressible fluid case. _SPE Journal_ 1(2),
+  105–118.
 - Ramey, H.J. Jr. (1962). Wellbore heat transmission. _J. Petrol. Technol._ 14(4), 427–435.
 - Scott, S.W. (2026). Thermo-hydraulic drivers of superhot geothermal well performance. _Geothermics_ 141, 103784.
   https://doi.org/10.1016/j.geothermics.2026.103784
@@ -819,6 +864,8 @@ python src/geophires_docs/generate_coupled_wellbore_docs_figures.py
 - Swamee, P.K., Jain, A.K. (1976). Explicit equations for pipe-flow problems. _J. Hydraul. Div._ 102(5), 657–664.
 - Tonkin, R.A., O'Sullivan, M.J., O'Sullivan, J.P. (2021). A review of mathematical models for geothermal wellbore
   simulation. _Geothermics_ 97, 102255.
+- van Everdingen, A.F. (1953). The skin effect and its influence on the productive capacity of a well. _Trans. AIME_
+  198, 171–176.
 - Wagner, W., Pruß, A. (2002). The IAPWS formulation 1995 for the thermodynamic properties of ordinary water substance
   for general and scientific use. _J. Phys. Chem. Ref. Data_ 31, 387–535.
 - Wagner, W., et al. (2000). The IAPWS industrial formulation 1997 for the thermodynamic properties of water and steam.

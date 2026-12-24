@@ -27,10 +27,12 @@ The standard GEOPHIRES parameters are reused wherever their meaning is the same:
 * Far-field reservoir pressure: the production reservoir pressure history GEOPHIRES computes from Reservoir
   Hydrostatic Pressure (or the built-in correlation), Overpressure Percentage and Overpressure Depletion Rate.
 * Deliverability: Productivity Index, converted to the transmissivity (permeability-thickness product) of the Darcy
-  inflow model at the initial reservoir state. Coupled Wellbore Feedzone Transmissivity can be given instead to specify the
-  transmissivity directly, as in Scott (2026). Coupled Wellbore Inflow Property Model says where the density and
-  viscosity of that inflow are taken: integrated along the path the fluid follows to the well (the default), or at the
-  single state Scott (2026) uses.
+  inflow model with the density and viscosity of the fluid the index refers to (Coupled Wellbore Productivity Index
+  Reference Fluid): the reservoir fluid at the initial reservoir state by default, or liquid water. Coupled Wellbore
+  Feedzone Transmissivity can be given instead to specify the transmissivity directly, as in Scott (2026); it is the
+  recommended input where the reservoir fluid is not liquid water. Coupled Wellbore Skin Factor adds a skin to the
+  inflow. Coupled Wellbore Inflow Property Model says where the density and viscosity of that inflow are taken:
+  integrated along the path the fluid follows to the well (the default), or at the single state Scott (2026) uses.
 * Drainage geometry: the feedzone thickness is the fracture height, and the drainage radius is that of a cylinder of
   that thickness holding one production well's share of the (calculated) reservoir volume.
 * Well: Reservoir Depth (feedzone depth) and Production Well Diameter (casing inner diameter).
@@ -111,6 +113,7 @@ from .Units import (
 from .WellBores import WellBores, PRODUCTION_WELLBORE_MODEL_PARAMETER_NAME
 from .OptionList import (
     CoupledWellboreInflowPropertyModel,
+    CoupledWellboreProductivityIndexReferenceFluid,
     CoupledWellborePumpEnvelope,
     CoupledWellborePumpPolicy,
     PlantType,
@@ -123,8 +126,10 @@ from geophires_x.GeoPHIRESUtils import (
     enthalpy_water_kJ_per_kg,
     heat_capacity_water_J_per_kg_per_K,
     quantity,
+    vapor_pressure_water_kPa,
     viscosity_water_Pa_sec,
 )
+from .SurfacePlant import WATER_CRITICAL_TEMPERATURE_DEGC
 import geophires_x.Model as Model
 
 COUPLED_WELLBORE_MODEL_LABEL = (
@@ -162,6 +167,16 @@ HEAT_CAPACITY_VARIATION_WARNING_RATIO = 1.5
 # number of wells re-evaluates the same reservoir decline many times within one process.
 _HISTORY_MEMO: OrderedDict = OrderedDict()
 _HISTORY_MEMO_MAX_ENTRIES = 16
+
+
+def _is_liquid_water(temperature_C: float, pressure_MPa: float) -> bool:
+    """
+    Whether water at this temperature and pressure is liquid: below the critical temperature, and at or above its
+    vapor pressure.
+    """
+    if temperature_C >= WATER_CRITICAL_TEMPERATURE_DEGC:
+        return False
+    return pressure_MPa * 1000.0 >= vapor_pressure_water_kPa(temperature_C)
 
 
 def _import_coupled_wellbore_client():
@@ -225,6 +240,61 @@ class CoupledWellBores(WellBores):
             'Steam-like and supercritical fluid expands and cools on the way to the well, so the upstream state is '
             'denser and more mobile than any state on that path, and upstream then gives a higher flow rate for a '
             'given drawdown than either integral. The value can be given by its name in place of its number.',
+        )
+
+        self.skin_factor = self.ParameterDict[self.skin_factor.Name] = floatParameter(
+            'Coupled Wellbore Skin Factor',
+            DefaultValue=0.0,
+            Min=-10.0,
+            Max=100.0,
+            UnitType=Units.NONE,
+            ToolTipText='Skin factor S of the radial Darcy inflow of the coupled wellbore model, added to '
+            'ln(drainage radius / wellbore radius): positive for a damaged zone around the well, negative for a '
+            'stimulated one. A vertical fracture of half-length x_f with infinite conductivity is S = ln(2 r_w / x_f) '
+            '(Prats, 1961), about -5.5 for a 50 m half-length and a 0.1 m wellbore radius. '
+            'ln(drainage radius / wellbore radius) + S must be '
+            'positive. With Coupled Wellbore Feedzone Transmissivity given, the skin factor changes the drawdown and '
+            'the flow rate. With Productivity Index given it does not, because the index is the productivity of '
+            'the well with its skin: the skin factor then changes the transmissivity that the index implies.',
+        )
+
+        self.productivity_index_reference_fluid = self.ParameterDict[self.productivity_index_reference_fluid.Name] = (
+            intParameter(
+                'Coupled Wellbore Productivity Index Reference Fluid',
+                DefaultValue=CoupledWellboreProductivityIndexReferenceFluid.RESERVOIR_FLUID.int_value,
+                AllowableRange=[it.int_value for it in CoupledWellboreProductivityIndexReferenceFluid],
+                ValuesEnum=CoupledWellboreProductivityIndexReferenceFluid,
+                UnitType=Units.NONE,
+                ToolTipText='; '.join(
+                    [f'{it.int_value}: {it.value}' for it in CoupledWellboreProductivityIndexReferenceFluid]
+                )
+                + '. The fluid that Productivity Index refers to when the coupled wellbore model converts it to the '
+                'transmissivity of its Darcy inflow: reservoir-fluid (the fluid at the initial reservoir temperature '
+                'and pressure, so the index is the productivity of the well at a small drawdown) or liquid-water '
+                '(liquid water at Coupled Wellbore Productivity Index Reference Temperature and the reservoir '
+                'pressure, for an index measured or assumed for a liquid-water well). The two agree for a '
+                'liquid-water reservoir at the reference temperature. Steam-like and supercritical reservoir fluid '
+                'is less dense for its viscosity than liquid water, so an index for liquid water that is converted '
+                'with the reservoir fluid gives too high a transmissivity. A warning says so when the reservoir '
+                'fluid is not liquid and this parameter is not given. Coupled Wellbore Feedzone Transmissivity is '
+                'the recommended input for such reservoirs. The value can be given by its name in place of its '
+                'number.',
+            )
+        )
+
+        self.productivity_index_reference_temperature = self.ParameterDict[
+            self.productivity_index_reference_temperature.Name
+        ] = floatParameter(
+            'Coupled Wellbore Productivity Index Reference Temperature',
+            DefaultValue=200.0,
+            Min=10.0,
+            Max=370.0,
+            UnitType=Units.TEMPERATURE,
+            PreferredUnits=TemperatureUnit.CELSIUS,
+            CurrentUnits=TemperatureUnit.CELSIUS,
+            ToolTipText='Temperature of the liquid water that Productivity Index refers to, with Coupled Wellbore '
+            'Productivity Index Reference Fluid 2 (liquid-water). Its density and viscosity are taken at this '
+            'temperature and the initial reservoir pressure, at which the water must be liquid.',
         )
 
         self.casing_roughness = self.ParameterDict[self.casing_roughness.Name] = floatParameter(
@@ -741,20 +811,44 @@ class CoupledWellBores(WellBores):
         )
         return radius_m
 
+    def _inflow_log_term(self) -> float:
+        """
+        ln(r_e / r_w) + S of the radial inflow equation, with the drainage radius r_e, the wellbore radius r_w and
+        Coupled Wellbore Skin Factor S.
+        """
+        log_term = math.log(self.drainage_radius_m / self._wellbore_radius_m())
+        skin = float(self.skin_factor.value)
+        if not log_term + skin > 0.0:
+            raise ValueError(
+                f'{self.skin_factor.Name} of {skin:g} leaves no inflow resistance: it must be greater than '
+                f'{-log_term:.2f}, the negative of ln(drainage radius / wellbore radius) for a drainage radius of '
+                f'{self.drainage_radius_m:.0f} m and a wellbore radius of {self._wellbore_radius_m():.3f} m.'
+            )
+        return log_term + skin
+
     def _transmissivity_md_m(self, model: Model, P_reservoir_MPa: float, T_reservoir_C: float) -> float:
         """
         Transmissivity of the Darcy inflow model: specified directly, or derived from the Productivity Index.
 
-        The superhot-wellbore Darcy model gives a drawdown dP = mu * m * ln(re/rw) / (2 pi rho k b), so a productivity
-        index PI = m / dP corresponds to k b = PI * mu * ln(re/rw) / (2 pi rho). The conversion takes mu and rho at the
-        far-field reservoir state, which makes Productivity Index the productivity of the well at a small drawdown.
+        The superhot-wellbore Darcy model gives a drawdown dP = mu * m * (ln(re/rw) + S) / (2 pi rho k b), so a
+        productivity index PI = m / dP corresponds to k b = PI * mu * (ln(re/rw) + S) / (2 pi rho). The skin factor S
+        is part of the conversion because a productivity index is that of the well with its skin: the solved well
+        then has the given index whatever the skin factor, and the skin factor changes the transmissivity instead.
 
-        The productivity of the solved well differs from it where the fluid properties change between the far field
-        and the well (Coupled Wellbore Inflow Property Model). Along the path the fluid follows, steam-like and
+        mu and rho are those of the fluid the index refers to (Coupled Wellbore Productivity Index Reference Fluid).
+        By default that is the reservoir fluid at the far-field state, which makes Productivity Index the productivity
+        of the well at a small drawdown. An index measured or assumed for a liquid-water well refers to liquid water,
+        which is denser for its viscosity than steam-like or supercritical fluid, so it corresponds to a lower
+        transmissivity than the same index does for that fluid.
+
+        The productivity of the solved well differs from the index where the fluid properties change between the far
+        field and the well (Coupled Wellbore Inflow Property Model). Along the path the fluid follows, steam-like and
         supercritical fluid expands, so its density and mobility fall and the pseudo-pressure models give a lower
         productivity at a large drawdown than at a small one. The upstream model takes the properties at the far-field
         pressure and the feedzone temperature, a denser state than any on that path, and gives a higher one.
         """
+        log_term = self._inflow_log_term()
+
         if self.transmissivity.value > 0:
             model.logger.info(
                 f'superhot-wellbore: transmissivity of {self.transmissivity.value:g} md*m specified; '
@@ -762,24 +856,62 @@ class CoupledWellBores(WellBores):
             )
             return float(self.transmissivity.value)
 
-        pressure = quantity(P_reservoir_MPa, 'MPa')
-        rho = density_water_kg_per_m3(T_reservoir_C, pressure=pressure)
-        mu = viscosity_water_Pa_sec(T_reservoir_C, pressure=pressure)
-
         PI_kg_per_sec_per_Pa = float(self.PI.quantity().to('kg/s/bar').magnitude) / 1e5
-        kb_m3 = (
-            PI_kg_per_sec_per_Pa
-            * mu
-            * math.log(self.drainage_radius_m / self._wellbore_radius_m())
-            / (2.0 * math.pi * rho)
-        )
-        transmissivity_md_m = kb_m3 / MILLIDARCY_M2
+
+        def _transmissivity_at(temperature_C: float) -> tuple:
+            pressure = quantity(P_reservoir_MPa, 'MPa')
+            rho = density_water_kg_per_m3(temperature_C, pressure=pressure)
+            mu = viscosity_water_Pa_sec(temperature_C, pressure=pressure)
+            kb_m3 = PI_kg_per_sec_per_Pa * mu * log_term / (2.0 * math.pi * rho)
+            return kb_m3 / MILLIDARCY_M2, rho, mu
+
+        reference_fluid = self.productivity_index_reference_fluid.value
+        liquid_reference_temperature_C = float(self.productivity_index_reference_temperature.value)
+        liquid_reference_is_liquid = _is_liquid_water(liquid_reference_temperature_C, P_reservoir_MPa)
+
+        if reference_fluid is CoupledWellboreProductivityIndexReferenceFluid.LIQUID_WATER:
+            if not liquid_reference_is_liquid:
+                raise ValueError(
+                    f'Water at {self.productivity_index_reference_temperature.Name} '
+                    f'({liquid_reference_temperature_C:g} C) is not liquid at the reservoir pressure of '
+                    f'{P_reservoir_MPa:.2f} MPa. Lower the temperature, or give {self.transmissivity.Name}.'
+                )
+            reference_temperature_C = liquid_reference_temperature_C
+            reference = f'liquid water at {reference_temperature_C:g} C and {P_reservoir_MPa:.2f} MPa'
+        else:
+            reference_temperature_C = T_reservoir_C
+            reference = f'the reservoir fluid at {reference_temperature_C:.1f} C and {P_reservoir_MPa:.2f} MPa'
+
+        transmissivity_md_m, rho, mu = _transmissivity_at(reference_temperature_C)
 
         model.logger.info(
             f'superhot-wellbore: {self.PI.Name} of {self.PI.value:g} {self.PI.CurrentUnits.value} corresponds to a '
-            f'transmissivity of {transmissivity_md_m:.1f} md*m at {T_reservoir_C:.1f} C and {P_reservoir_MPa:.2f} MPa '
-            f'(density {rho:.1f} kg/m3, viscosity {mu:.3e} Pa.s)'
+            f'transmissivity of {transmissivity_md_m:.1f} md*m for {reference} '
+            f'(density {rho:.1f} kg/m3, viscosity {mu:.3e} Pa.s'
+            + (f', skin factor {self.skin_factor.value:g}' if self.skin_factor.value != 0.0 else '')
+            + ')'
         )
+
+        if (
+            self.productivity_index_reference_fluid.Name not in model.InputParameters
+            and not _is_liquid_water(T_reservoir_C, P_reservoir_MPa)
+            and liquid_reference_is_liquid
+        ):
+            liquid_transmissivity_md_m = _transmissivity_at(liquid_reference_temperature_C)[0]
+            liquid = CoupledWellboreProductivityIndexReferenceFluid.LIQUID_WATER
+            msg = (
+                f'{self.PI.Name} of {self.PI.value:g} {self.PI.CurrentUnits.value} is converted to a transmissivity '
+                f'of {transmissivity_md_m:.0f} md*m with the density and viscosity of the reservoir fluid at '
+                f'{T_reservoir_C:.0f} C and {P_reservoir_MPa:.1f} MPa, which is not liquid water. If the index was '
+                f'measured or assumed for a liquid-water well, it corresponds to {liquid_transmissivity_md_m:.0f} md*m '
+                f'(liquid water at {liquid_reference_temperature_C:g} C), and the well delivers less than calculated '
+                f'here. Give {self.productivity_index_reference_fluid.Name} to say which fluid the index refers to '
+                f'({liquid.int_value} for {liquid.value}), or give {self.transmissivity.Name}, the recommended input '
+                'for reservoirs like this one.'
+            )
+            print(f'Warning: {msg}')
+            model.logger.warning(msg)
+
         return transmissivity_md_m
 
     # ------------------------------------------------------------------------------------------------------------
@@ -1070,6 +1202,7 @@ class CoupledWellBores(WellBores):
                 transmissivity_md_m=self.transmissivity_md_m,
                 drainage_radius_m=self.drainage_radius_m,
                 inflow_properties=self.inflow_property_model.value.value.replace('-', '_'),
+                skin=float(self.skin_factor.value),
             ),
             well=sh.WellConfig(
                 depth_m=depth_m,

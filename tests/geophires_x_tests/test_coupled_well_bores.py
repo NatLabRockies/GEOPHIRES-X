@@ -20,6 +20,7 @@ from geophires_x.Model import Model
 from geophires_x.MPFNumericalReservoir import MPFNumericalReservoir
 from geophires_x.OptionList import CoupledWellboreInflowPropertyModel
 from geophires_x.OptionList import CoupledWellborePlantPolicy
+from geophires_x.OptionList import CoupledWellboreProductivityIndexReferenceFluid
 from geophires_x.OptionList import CoupledWellborePumpEnvelope
 from geophires_x.OptionList import CoupledWellborePumpPolicy
 from geophires_x.OptionList import PlantType
@@ -377,6 +378,14 @@ class CoupledWellBoresTestCase(BaseTestCase):
                 {'Coupled Wellbore Inflow Property Model': 4},
                 '1 (pseudo-pressure), 2 (pseudo-pressure-isothermal), 3 (upstream)',
             ),
+            (
+                {'Coupled Wellbore Productivity Index Reference Fluid': 'steam'},
+                '1 (reservoir-fluid), 2 (liquid-water)',
+            ),
+            (
+                {'Coupled Wellbore Productivity Index Reference Fluid': 3},
+                '1 (reservoir-fluid), 2 (liquid-water)',
+            ),
         ):
             with self.subTest(params=params):
                 with self.assertRaises(ValueError) as cm:
@@ -394,12 +403,21 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertIs(model.wellbores.production_pump_envelope.value, CoupledWellborePumpEnvelope.FLAG)
         self.assertIs(model.surfaceplant.plant_policy.value, CoupledWellborePlantPolicy.CYCLE_ONLY)
         self.assertIs(model.wellbores.inflow_property_model.value, CoupledWellboreInflowPropertyModel.PSEUDO_PRESSURE)
+        self.assertIs(
+            model.wellbores.productivity_index_reference_fluid.value,
+            CoupledWellboreProductivityIndexReferenceFluid.RESERVOIR_FLUID,
+        )
 
         for name, parameter, member in (
             (
                 'Coupled Wellbore Inflow Property Model',
                 lambda m: m.wellbores.inflow_property_model,
                 CoupledWellboreInflowPropertyModel.UPSTREAM,
+            ),
+            (
+                'Coupled Wellbore Productivity Index Reference Fluid',
+                lambda m: m.wellbores.productivity_index_reference_fluid,
+                CoupledWellboreProductivityIndexReferenceFluid.LIQUID_WATER,
             ),
             ('Coupled Wellbore Pump Policy', lambda m: m.wellbores.production_pump, CoupledWellborePumpPolicy.ALWAYS),
             (
@@ -466,6 +484,105 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertAlmostEqual(flow_rate_kgs['pseudo-pressure'], 44.8, delta=0.1)
         self.assertAlmostEqual(flow_rate_kgs['pseudo-pressure-isothermal'], 37.7, delta=0.1)
         self.assertAlmostEqual(flow_rate_kgs['upstream'], 71.4, delta=0.1)
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_skin_factor(self):
+        """
+        A skin factor is added to ln(r_e / r_w). Given a transmissivity, a damaged well (positive skin) delivers less
+        at the target wellhead pressure and a stimulated one more. Given a Productivity Index the well delivers the
+        same, because the index is that of the well with its skin: the transmissivity it implies changes instead, in
+        proportion to ln(r_e / r_w) + S.
+        """
+        transmissivity = {'Coupled Wellbore Feedzone Transmissivity': 1000}
+
+        def _solved(params: dict):
+            model = self._model({**params, **_FAST_SOLVE})
+            wellbores: CoupledWellBores = model.wellbores
+            self.assertEqual(
+                wellbores.coupled_profile.request.reservoir.skin, params.get('Coupled Wellbore Skin Factor', 0.0)
+            )
+            log_term = np.log(wellbores.drainage_radius_m / wellbores._wellbore_radius_m())
+            return wellbores.coupled_profile.initial.mass_flow_kgs, wellbores.transmissivity_md_m, log_term
+
+        flow_rate_kgs, _, _ = _solved(transmissivity)
+        damaged_flow_rate_kgs, _, _ = _solved({**transmissivity, 'Coupled Wellbore Skin Factor': 5.0})
+        stimulated_flow_rate_kgs, _, _ = _solved({**transmissivity, 'Coupled Wellbore Skin Factor': -5.0})
+        self.assertAlmostEqual(flow_rate_kgs, 44.8, delta=0.1)
+        self.assertAlmostEqual(damaged_flow_rate_kgs, 30.4, delta=0.1)
+        self.assertAlmostEqual(stimulated_flow_rate_kgs, 79.8, delta=0.1)
+
+        index_flow_rate_kgs, index_transmissivity_md_m, log_term = _solved({})
+        skin_flow_rate_kgs, skin_transmissivity_md_m, _ = _solved({'Coupled Wellbore Skin Factor': 5.0})
+        self.assertAlmostEqual(skin_flow_rate_kgs, index_flow_rate_kgs, delta=1e-6)
+        self.assertAlmostEqual(
+            skin_transmissivity_md_m / index_transmissivity_md_m, (log_term + 5.0) / log_term, delta=1e-9
+        )
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_skin_factor_must_leave_an_inflow_resistance(self):
+        with self.assertRaises(ValueError) as cm:
+            self._model({'Coupled Wellbore Skin Factor': -9.0, **_FAST_SOLVE})
+        self.assertIn('Coupled Wellbore Skin Factor of -9 leaves no inflow resistance', str(cm.exception))
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_productivity_index_reference_fluid(self):
+        """
+        A Productivity Index for a liquid-water well corresponds to a lower transmissivity than the same index for the
+        example's supercritical reservoir fluid, in the ratio of the two fluids' kinematic viscosities, and the well
+        delivers less. The run warns when the reservoir fluid is not liquid and the input does not say which fluid
+        the index refers to.
+        """
+        reference_fluid = 'Coupled Wellbore Productivity Index Reference Fluid'
+        warning = 'which is not liquid water'
+
+        def _solved(params: dict):
+            # The example says which fluid its index refers to; the cases here say so themselves, or not at all.
+            with patch('builtins.print') as printed:
+                model = self._model({**params, **_FAST_SOLVE}, without=(reference_fluid,))
+            warned = any(warning in str(call.args[0]) for call in printed.call_args_list if call.args)
+            return model.wellbores.transmissivity_md_m, model.wellbores.coupled_profile.initial.mass_flow_kgs, warned
+
+        transmissivity_md_m, flow_rate_kgs, warned = _solved({})
+        self.assertAlmostEqual(transmissivity_md_m, 999.2, delta=0.1)
+        self.assertTrue(warned)
+
+        self.assertEqual(_solved({reference_fluid: 1}), (transmissivity_md_m, flow_rate_kgs, False))
+
+        liquid_transmissivity_md_m, liquid_flow_rate_kgs, warned = _solved({reference_fluid: 2})
+        self.assertFalse(warned)
+        self.assertAlmostEqual(liquid_flow_rate_kgs, 36.2, delta=0.1)
+
+        def _kinematic_viscosity(temperature_C: float) -> float:
+            return CP.PropsSI('V', 'T', temperature_C + 273.15, 'P', 30e6, 'Water') / CP.PropsSI(
+                'D', 'T', temperature_C + 273.15, 'P', 30e6, 'Water'
+            )
+
+        self.assertAlmostEqual(
+            liquid_transmissivity_md_m / transmissivity_md_m,
+            _kinematic_viscosity(200.0) / _kinematic_viscosity(450.0),
+            delta=1e-3,
+        )
+
+        hotter_transmissivity_md_m, _, _ = _solved(
+            {reference_fluid: 2, 'Coupled Wellbore Productivity Index Reference Temperature': 300}
+        )
+        self.assertAlmostEqual(
+            hotter_transmissivity_md_m / transmissivity_md_m,
+            _kinematic_viscosity(300.0) / _kinematic_viscosity(450.0),
+            delta=1e-3,
+        )
+
+        # A transmissivity needs no reference fluid.
+        self.assertFalse(_solved({'Coupled Wellbore Feedzone Transmissivity': 1000})[2])
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_liquid_reservoir_needs_no_productivity_index_reference_fluid(self):
+        """The pumped example's reservoir fluid is liquid water, so its Productivity Index is not warned about."""
+        with patch('builtins.print') as printed:
+            self._pumped_model(_FAST_SOLVE)
+        self.assertFalse(
+            any('which is not liquid water' in str(call.args[0]) for call in printed.call_args_list if call.args)
+        )
 
     # ------------------------------------------------------------------------------------------------------------
     # Production pump

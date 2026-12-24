@@ -1229,6 +1229,45 @@
         }
       ]
     },
+    "Coupled Wellbore Skin Factor": {
+      "description": "Skin factor S of the radial Darcy inflow of the coupled wellbore model, added to ln(drainage radius / wellbore radius): positive for a damaged zone around the well, negative for a stimulated one. A vertical fracture of half-length x_f with infinite conductivity is S = ln(2 r_w / x_f) (Prats, 1961), about -5.5 for a 50 m half-length and a 0.1 m wellbore radius. ln(drainage radius / wellbore radius) + S must be positive. With Coupled Wellbore Feedzone Transmissivity given, the skin factor changes the drawdown and the flow rate. With Productivity Index given it does not, because the index is the productivity of the well with its skin: the skin factor then changes the transmissivity that the index implies.",
+      "type": "number",
+      "units": null,
+      "category": "Well Bores",
+      "default": 0.0,
+      "minimum": -10.0,
+      "maximum": 100.0
+    },
+    "Coupled Wellbore Productivity Index Reference Fluid": {
+      "description": "1: reservoir-fluid; 2: liquid-water. The fluid that Productivity Index refers to when the coupled wellbore model converts it to the transmissivity of its Darcy inflow: reservoir-fluid (the fluid at the initial reservoir temperature and pressure, so the index is the productivity of the well at a small drawdown) or liquid-water (liquid water at Coupled Wellbore Productivity Index Reference Temperature and the reservoir pressure, for an index measured or assumed for a liquid-water well). The two agree for a liquid-water reservoir at the reference temperature. Steam-like and supercritical reservoir fluid is less dense for its viscosity than liquid water, so an index for liquid water that is converted with the reservoir fluid gives too high a transmissivity. A warning says so when the reservoir fluid is not liquid and this parameter is not given. Coupled Wellbore Feedzone Transmissivity is the recommended input for such reservoirs. The value can be given by its name in place of its number.",
+      "type": "integer",
+      "units": null,
+      "category": "Well Bores",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 2,
+      "enum_values": [
+        {
+          "name": "RESERVOIR_FLUID",
+          "value": "reservoir-fluid",
+          "int_value": 1
+        },
+        {
+          "name": "LIQUID_WATER",
+          "value": "liquid-water",
+          "int_value": 2
+        }
+      ]
+    },
+    "Coupled Wellbore Productivity Index Reference Temperature": {
+      "description": "Temperature of the liquid water that Productivity Index refers to, with Coupled Wellbore Productivity Index Reference Fluid 2 (liquid-water). Its density and viscosity are taken at this temperature and the initial reservoir pressure, at which the water must be liquid.",
+      "type": "number",
+      "units": "degC",
+      "category": "Well Bores",
+      "default": 200.0,
+      "minimum": 10.0,
+      "maximum": 370.0
+    },
     "Coupled Wellbore Casing Roughness": {
       "description": "Absolute roughness of the production casing used for the frictional pressure gradient in the coupled wellbore model.",
       "type": "number",

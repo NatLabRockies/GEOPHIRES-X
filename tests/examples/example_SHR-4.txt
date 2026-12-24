@@ -88,6 +88,7 @@ Fracture Height, 100
 
 Reservoir Hydrostatic Pressure, 30000, -- [kPa] Far-field reservoir pressure: the reference 30 MPa reservoir in Scott (2026). Overpressure Percentage and Overpressure Depletion Rate would make it decline.
 Productivity Index, 0.35, -- [kg/s/bar] Equivalent to the Scott (2026) reference transmissivity of ~1000 md*m at 450 deg.C and 30 MPa. It is the productivity of the well at a small drawdown. The fluid expands on its way to the well, so the solved well delivers less per bar at its full drawdown (see Coupled Wellbore Inflow Property Model).
+Coupled Wellbore Productivity Index Reference Fluid, 1, -- reservoir-fluid (the default): the index above is for the reservoir's own fluid at 450 deg.C and 30 MPa. An index measured or assumed for a liquid-water well is given with 2 (liquid-water) and corresponds to a lower transmissivity, 763 md*m here. Coupled Wellbore Feedzone Transmissivity can be given in place of the index.
 Injectivity Index, 1.38, -- Fervo_Project_Cape-6
 
 Water Loss Fraction, 0.01

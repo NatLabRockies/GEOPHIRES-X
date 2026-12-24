@@ -308,6 +308,16 @@ class CoupledWellboreInflowPropertyModel(GeophiresNamedInputEnum):
     UPSTREAM = 3, 'upstream'
 
 
+class CoupledWellboreProductivityIndexReferenceFluid(GeophiresNamedInputEnum):
+    """
+    The fluid whose density and viscosity convert Productivity Index to the transmissivity of the coupled wellbore
+    model's Darcy inflow: the fluid a productivity index was measured or assumed for.
+    """
+
+    RESERVOIR_FLUID = 1, 'reservoir-fluid'
+    LIQUID_WATER = 2, 'liquid-water'
+
+
 class CoupledWellborePlantPolicy(GeophiresNamedInputEnum):
     """
     How the Coupled Wellbore Power Cycle plant (PlantType.COUPLED_WELLBORE) converts the wellhead state of each time
