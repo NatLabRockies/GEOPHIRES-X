@@ -519,6 +519,28 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertAlmostEqual(drop_kPa[40.0], 1.3, delta=0.5)
         self.assertAlmostEqual(drop_kPa[90.0], 91.0, delta=10.0)
 
+    def test_power_cycle_pressures(self):
+        """
+        The flash pressure and the working-fluid pressure of the coupled-wellbore power cycle are 1 MPa unless given.
+        The example's 10 MPa wellhead of nearly saturated steam yields a fifth more in a flash cycle at 4 MPa.
+        """
+        flash_pressure = 'Coupled Wellbore Power Cycle Flash Pressure'
+        working_fluid_pressure = 'Coupled Wellbore Power Cycle Working Fluid Pressure'
+
+        def _solved(params: dict):
+            profile = self._model({**params, **_FAST_SOLVE}).wellbores.coupled_profile
+            return profile.request.power_cycle, profile.initial
+
+        power_cycle, initial = _solved({})
+        self.assertEqual((power_cycle.P_flash_MPa, power_cycle.P_wf_MPa), (1.0, 1.0))
+        self.assertEqual(initial.cycle, 'flash')
+
+        raised_power_cycle, raised = _solved({flash_pressure: 4000, working_fluid_pressure: 6000})
+        self.assertEqual((raised_power_cycle.P_flash_MPa, raised_power_cycle.P_wf_MPa), (4.0, 6.0))
+        self.assertEqual(raised.cycle, 'flash')
+        self.assertAlmostEqual(raised.whp_MPa, initial.whp_MPa, delta=1e-9)
+        self.assertAlmostEqual(raised.power_MWe / initial.power_MWe, 1.22, delta=0.01)
+
     def test_skin_factor(self):
         """
         A skin factor is added to ln(r_e / r_w). Given a transmissivity, a damaged well (positive skin) delivers less

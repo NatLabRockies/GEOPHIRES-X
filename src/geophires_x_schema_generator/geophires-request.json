@@ -1401,6 +1401,24 @@
       "minimum": 0.0,
       "maximum": 10000.0
     },
+    "Coupled Wellbore Power Cycle Flash Pressure": {
+      "description": "Separator pressure of the coupled-wellbore flash cycle: the wellhead stream is throttled to it and the separated steam is expanded from it. The cycle gives no power for a wellhead below this pressure. A higher pressure converts more of a steam-rich wellhead stream at high pressure (22% more at 4 MPa than at 1 MPa for example_SHR-4's 10 MPa wellhead) and leaves the turbine exhaust wetter (steam quality 0.81 against 0.85).",
+      "type": "number",
+      "units": "kPa",
+      "category": "Well Bores",
+      "default": 1000.0,
+      "minimum": 100.0,
+      "maximum": 22000.0
+    },
+    "Coupled Wellbore Power Cycle Working Fluid Pressure": {
+      "description": "Pressure of the water working fluid of the coupled-wellbore binary cycle. The cycle gives no power unless the wellhead is more than 5 K hotter than the boiling temperature at this pressure (180 degC at 1 MPa, 250 degC at 4 MPa). A higher pressure converts more of a hot wellhead stream (15% more at 4 MPa than at 1 MPa for example_SHR-5's 21 MPa, 389 degC wellhead).",
+      "type": "number",
+      "units": "kPa",
+      "category": "Well Bores",
+      "default": 1000.0,
+      "minimum": 100.0,
+      "maximum": 22000.0
+    },
     "End-Use Option": {
       "description": "Select the end-use application of the geofluid heat: 1: Electricity; 2: Direct-Use Heat; 31: Cogeneration Topping Cycle, Heat sales considered as extra income; 32: Cogeneration Topping Cycle, Electricity sales considered as extra income; 41: Cogeneration Bottoming Cycle, Heat sales considered as extra income; 42: Cogeneration Bottoming Cycle, Electricity sales considered as extra income; 51: Cogeneration Parallel Cycle, Heat sales considered as extra income; 52: Cogeneration Parallel Cycle, Electricity sales considered as extra income",
       "type": "integer",

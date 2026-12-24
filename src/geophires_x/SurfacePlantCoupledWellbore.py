@@ -41,7 +41,8 @@ production well pumping (when the coupled wellbore model pumps the well) and inj
 usual. The power cycle parameters follow the superhot-wellbore defaults (flash separation at 1 MPa, condenser at
 0.01 MPa, dry turbine efficiency 0.85, working fluid pressure 1 MPa) except that the dead state for exergy is Ambient
 Temperature and the binary cycle rejects the geofluid at Injection Temperature, so that its heat balance agrees with
-GEOPHIRES'. Where the cycle's approach temperature limits its working-fluid flow, the geofluid leaves the cycle warmer
+GEOPHIRES'. Coupled Wellbore Power Cycle Flash Pressure and Coupled Wellbore Power Cycle Working Fluid Pressure set
+the two pressures: 1 MPa is a conservative choice for a wellhead at 10 to 20 MPa. Where the cycle's approach temperature limits its working-fluid flow, the geofluid leaves the cycle warmer
 than that and the heat left in it is not converted. Heat extraction is enthalpy based, as the wellhead stream is
 generally not liquid.
 

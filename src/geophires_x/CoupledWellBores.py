@@ -444,6 +444,37 @@ class CoupledWellBores(WellBores):
             'and is not lower than Coupled Wellbore Minimum Self-Flow Wellhead Pressure.',
         )
 
+        self.power_cycle_flash_pressure = self.ParameterDict[self.power_cycle_flash_pressure.Name] = floatParameter(
+            'Coupled Wellbore Power Cycle Flash Pressure',
+            DefaultValue=1000.0,
+            Min=100.0,
+            Max=22000.0,
+            UnitType=Units.PRESSURE,
+            PreferredUnits=PressureUnit.KPASCAL,
+            CurrentUnits=PressureUnit.KPASCAL,
+            ToolTipText='Separator pressure of the coupled-wellbore flash cycle: the wellhead stream is throttled to '
+            'it and the separated steam is expanded from it. The cycle gives no power for a wellhead below this '
+            'pressure. A higher pressure converts more of a steam-rich wellhead stream at high pressure (22% more at '
+            '4 MPa than at 1 MPa for example_SHR-4\'s 10 MPa wellhead) and leaves the turbine exhaust wetter (steam '
+            'quality 0.81 against 0.85).',
+        )
+
+        self.power_cycle_working_fluid_pressure = self.ParameterDict[self.power_cycle_working_fluid_pressure.Name] = (
+            floatParameter(
+                'Coupled Wellbore Power Cycle Working Fluid Pressure',
+                DefaultValue=1000.0,
+                Min=100.0,
+                Max=22000.0,
+                UnitType=Units.PRESSURE,
+                PreferredUnits=PressureUnit.KPASCAL,
+                CurrentUnits=PressureUnit.KPASCAL,
+                ToolTipText='Pressure of the water working fluid of the coupled-wellbore binary cycle. The cycle gives '
+                'no power unless the wellhead is more than 5 K hotter than the boiling temperature at this pressure '
+                '(180 degC at 1 MPa, 250 degC at 4 MPa). A higher pressure converts more of a hot wellhead stream (15% '
+                'more at 4 MPa than at 1 MPa for example_SHR-5\'s 21 MPa, 389 degC wellhead).',
+            )
+        )
+
         self.coupled_feedzone_temperature = self.OutputParameterDict[self.coupled_feedzone_temperature.Name] = (
             OutputParameter(
                 Name='Feedzone Temperature',
@@ -1242,9 +1273,12 @@ class CoupledWellBores(WellBores):
             # Power cycle of every solved state (used by the Coupled Wellbore Power Cycle surface plant, reported
             # otherwise): superhot-wellbore defaults, with the exergy dead state at ambient temperature and the binary
             # cycle rejecting the geofluid at the injection temperature, so that its heat balance agrees with GEOPHIRES'.
+            # The flash and working-fluid pressures are inputs, 1 MPa by default as in the package.
             power_cycle=sh.PowerCycleConfig(
                 T_ambient_C=float(model.surfaceplant.ambient_temperature.value),
                 T_reject_C=max(float(self.Tinj.value), sh.PowerCycleConfig().T_wf_inlet_C + 1.0),
+                P_flash_MPa=float(self.power_cycle_flash_pressure.quantity().to('MPa').magnitude),
+                P_wf_MPa=float(self.power_cycle_working_fluid_pressure.quantity().to('MPa').magnitude),
             ),
             pump=self._pump_config(model),
         )
