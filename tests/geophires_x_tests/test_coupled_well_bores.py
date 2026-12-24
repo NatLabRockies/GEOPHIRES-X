@@ -519,6 +519,7 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertAlmostEqual(drop_kPa[40.0], 1.3, delta=0.5)
         self.assertAlmostEqual(drop_kPa[90.0], 91.0, delta=10.0)
 
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
     def test_power_cycle_pressures(self):
         """
         The flash pressure and the working-fluid pressure of the coupled-wellbore power cycle are 1 MPa unless given.
@@ -541,6 +542,7 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertAlmostEqual(raised.whp_MPa, initial.whp_MPa, delta=1e-9)
         self.assertAlmostEqual(raised.power_MWe / initial.power_MWe, 1.22, delta=0.01)
 
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
     def test_skin_factor(self):
         """
         A skin factor is added to ln(r_e / r_w). Given a transmissivity, a damaged well (positive skin) delivers less
@@ -650,6 +652,37 @@ class CoupledWellBoresTestCase(BaseTestCase):
             return self._model(params, calculate=calculate)
         finally:
             self._example_path = stash
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_wellhead_pressure_below_the_floor_is_pumped_to_the_floor(self):
+        """
+        A Production Wellhead Pressure below Coupled Wellbore Minimum Self-Flow Wellhead Pressure does not take a
+        pumped well below that floor: the well is pumped to the floor, and the run warns.
+        """
+        warning = 'is below Coupled Wellbore Minimum Self-Flow Wellhead Pressure'
+
+        def _solved(params: dict):
+            with patch('builtins.print') as printed:
+                model = self._pumped_model({**params, **_FAST_SOLVE})
+            warned = any(warning in str(call.args[0]) for call in printed.call_args_list if call.args)
+            return model.wellbores, warned
+
+        wellbores, warned = _solved({'Production Wellhead Pressure': 500})
+        self.assertTrue(warned)
+        self.assertTrue(all(ts.pumped for ts in wellbores.coupled_profile.timesteps))
+        np.testing.assert_allclose(wellbores.Pprodwellhead.value, 1000.0, atol=15.0)
+
+        # Above the floor, the given pressure is the pumped wellhead pressure
+        wellbores, warned = _solved({'Production Wellhead Pressure': 2500})
+        self.assertFalse(warned)
+        np.testing.assert_allclose(wellbores.Pprodwellhead.value, 2500.0, atol=15.0)
+
+        # With the floor lowered, a pumped well is delivered below 1 MPa
+        wellbores, warned = _solved(
+            {'Production Wellhead Pressure': 500, 'Coupled Wellbore Minimum Self-Flow Wellhead Pressure': 400}
+        )
+        self.assertFalse(warned)
+        np.testing.assert_allclose(wellbores.Pprodwellhead.value, 500.0, atol=15.0)
 
     @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
     def test_pumped_liquid_well(self):

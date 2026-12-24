@@ -1384,7 +1384,7 @@
       "maximum": 400.0
     },
     "Coupled Wellbore Minimum Self-Flow Wellhead Pressure": {
-      "description": "Wellhead pressure below which a well that reaches the surface on its own is pumped anyway (Coupled Wellbore Pump Policy auto). A pumped well is delivered at this pressure at least. Production Wellhead Pressure, when given together with Production Flow Rate per Well, raises this floor and becomes the pumped wellhead pressure.",
+      "description": "Wellhead pressure below which a well that reaches the surface on its own is pumped anyway (Coupled Wellbore Pump Policy auto). A pumped well is delivered at this pressure at least. Production Wellhead Pressure, when given together with Production Flow Rate per Well and higher than this floor, raises the floor and becomes the pumped wellhead pressure.",
       "type": "number",
       "units": "kPa",
       "category": "Well Bores",

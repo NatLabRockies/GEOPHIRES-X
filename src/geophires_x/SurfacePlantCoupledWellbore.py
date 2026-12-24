@@ -338,9 +338,10 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
         exergy_rate_MW = np.array(profile.exergy_rate_MW, dtype=float)
         if not np.all(np.isfinite(gross_power_MWe)) or not np.all(np.isfinite(exergy_rate_MW)):
             raise RuntimeError(
-                'The power cycle analysis failed for at least one time step; the wellhead stream may be '
-                'too cold or its pressure below the flash separation pressure. Check the reservoir state, the '
-                'operating point and the superhot-wellbore log notes.'
+                'The power cycle analysis failed for at least one time step: the wellhead pressure may be below '
+                'Coupled Wellbore Power Cycle Flash Pressure, or the wellhead stream too cold to boil the working '
+                'fluid at Coupled Wellbore Power Cycle Working Fluid Pressure. Check those two pressures, the '
+                'reservoir state, the operating point and the superhot-wellbore log notes.'
             )
 
         # Each time step's own binary or flash cycle, so that, as under the other policies, the plant is costed as the

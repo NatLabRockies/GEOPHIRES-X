@@ -311,9 +311,10 @@ The main decision rules:
   - `enforce` (2) fails the state;
   - `omit` (3) leaves a well that reaches the surface unpumped, below the floor.
 - **Target and pressure rise.** The pumped wellhead pressure is Production Wellhead Pressure, if given with a flow
-  rate, or else the greater of `P_sat(T_intake) + NPSH margin` and the floor. The floor governs for an intake below
-  about 162 °C, where the vapor pressure plus the margin is less than 1 MPa. The pressure rise ΔP is found by
-  re-marching the section above the pump (secant iteration with bisection safeguard, ±0.01 MPa).
+  rate, or else `P_sat(T_intake) + NPSH margin`, and in either case at least the floor. Without a Production Wellhead
+  Pressure the floor governs for an intake below about 162 °C, where the vapor pressure plus the margin is less than
+  1 MPa. The pressure rise ΔP is found by re-marching the section above the pump (secant iteration with bisection
+  safeguard, ±0.01 MPa).
   - Pump losses heat the fluid: `h₂ = h₁ + ΔP/(ρ₁ η)`.
   - Pump power per well is `ṁ ΔP / (ρ₁ η)`, where η is Circulation Pump Efficiency.
   - If the unpumped well already meets the target, which can happen only under `always`, ΔP = 0.
@@ -792,7 +793,7 @@ percent; **medium** matters in some regimes; **low** is a numerical or reporting
 | K9 | Plant | The parasitic load derates only the gross paths. Whether GEOPHIRES's correlations are net of in-plant parasitics (fans, feed pumps) is asserted in the module but not in their source. | high |
 | K10 | Plant | _Fixed:_ the wet double flash expanded the steam fraction from the full wellhead pressure (3–20 MPa), so exit quality fell to 0.67–0.78 at 7–20 MPa and the plant needed a high-pressure steam turbine. The steam is now admitted at 4 MPa at most (4), which lowers the work of the steam share by up to 10 %. _Remaining:_ the exhaust quality at 4 MPa admission is 0.81, still below the 0.85 of geothermal practice, which this turbine model reaches at 1 MPa. The plant is costed as one double-flash plant, although it has a second turbine train for the steam. | medium |
 | K11 | Plant | _Fixed._ Under cycle-only, the plant was costed by the cycle of the first time step, whereas the module documentation says the path serving most of the lifetime. It is now costed by that path, as under the other policies. | low |
-| K12 | Pump | _Fixed._ The pumped wellhead target (`P_sat(T_intake)` + margin) was independent of the self-flow floor. A well below the floor could be "pumped" with ΔP = 0 and still deliver below the floor. The target is now at least the floor (2.3). This changes pumped wells with an intake below about 162 °C; SHR-6, with a 200 °C intake, is unchanged. | low |
+| K12 | Pump | _Fixed._ The pumped wellhead target (`P_sat(T_intake)` + margin) was independent of the self-flow floor. A well below the floor could be "pumped" with ΔP = 0 and still deliver below the floor. The target is now at least the floor (2.3), whether it comes from the vapor pressure or from Production Wellhead Pressure. This changes pumped wells with an intake below about 162 °C, and runs that give a Production Wellhead Pressure below the floor, which now warn. SHR-6, with a 200 °C intake, is unchanged. | low |
 | K13 | Pump | The envelope (1500 m, 250 °C) represents an electric submersible pump; the pump is costed with GEOPHIRES's generic production pump correlation. | medium |
 | K14 | Fluid | Pure water: no non-condensable gas, salinity, silica scaling or corrosion. | medium |
 | K15 | Inflow | The reservoir is single-phase. Flashing between the far field and the sandface is represented only by the isenthalpic entry. | low |

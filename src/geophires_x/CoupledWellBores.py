@@ -425,8 +425,8 @@ class CoupledWellBores(WellBores):
                 CurrentUnits=PressureUnit.KPASCAL,
                 ToolTipText='Wellhead pressure below which a well that reaches the surface on its own is pumped '
                 'anyway (Coupled Wellbore Pump Policy auto). A pumped well is delivered at this pressure at least. '
-                'Production Wellhead Pressure, when given together with Production Flow Rate per Well, raises this '
-                'floor and becomes the pumped wellhead pressure.',
+                'Production Wellhead Pressure, when given together with Production Flow Rate per Well and higher '
+                'than this floor, raises the floor and becomes the pumped wellhead pressure.',
             )
         )
 
@@ -984,6 +984,16 @@ class CoupledWellBores(WellBores):
                     'is never: the coupled wellbore model computes the other one.'
                 )
             self._pump_target_whp_MPa = float(self.ppwellhead.quantity().to('MPa').magnitude)
+            floor_MPa = float(self.min_self_flow_wellhead_pressure.quantity().to('MPa').magnitude)
+            if self._pump_target_whp_MPa < floor_MPa:
+                msg = (
+                    f'{self.ppwellhead.Name} ({self._pump_target_whp_MPa * 1000.0:g} kPa) is below '
+                    f'{self.min_self_flow_wellhead_pressure.Name} ({floor_MPa * 1000.0:g} kPa). A well that needs a '
+                    f'pump is pumped to the latter. Lower {self.min_self_flow_wellhead_pressure.Name} to deliver a '
+                    'pumped well at a lower wellhead pressure.'
+                )
+                print(f'Warning: {msg}')
+                model.logger.warning(msg)
 
         if flow_provided:
             flow_rate_kgs = float(self.prodwellflowrate.value)
@@ -991,7 +1001,8 @@ class CoupledWellBores(WellBores):
                 f'superhot-wellbore: prescribed flow rate of {flow_rate_kgs:g} kg/s per well; the wellhead pressure '
                 'will be computed'
                 + (
-                    f' (pumped to {self._pump_target_whp_MPa:g} MPa where the well does not self-flow at that pressure)'
+                    f' (pumped to {self._pump_target_whp_MPa:g} MPa, or to {self.min_self_flow_wellhead_pressure.Name} '
+                    'if that is higher, where the well does not self-flow at that pressure)'
                     if self._pump_target_whp_MPa is not None
                     else ''
                 )
