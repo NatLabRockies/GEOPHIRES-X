@@ -13,7 +13,7 @@ from geophires_x.EconomicsSam import calculate_sam_economics
 from geophires_x.EconomicsSamCalculations import SamEconomicsCalculations
 from geophires_x.EconomicsUtils import BuildPricingModel, end_price_or_max, wacc_output_parameter, \
     nominal_discount_rate_parameter, \
-    real_discount_rate_parameter, after_tax_irr_parameter, moic_parameter, project_vir_parameter, \
+    real_discount_rate_parameter, after_tax_irr_parameter, after_tax_mirr_parameter, moic_parameter, project_vir_parameter, \
     project_payback_period_parameter, inflation_cost_during_construction_output_parameter, \
     interest_during_construction_output_parameter, total_capex_parameter_output_parameter, \
     overnight_capital_cost_output_parameter, CONSTRUCTION_CAPEX_SCHEDULE_PARAMETER_NAME, \
@@ -2533,6 +2533,8 @@ class Economics:
 
         self.after_tax_irr = self.OutputParameterDict[self.after_tax_irr.Name] = (
             after_tax_irr_parameter())
+        self.after_tax_mirr = self.OutputParameterDict[self.after_tax_mirr.Name] = (
+            after_tax_mirr_parameter())
         self.real_discount_rate = self.OutputParameterDict[self.real_discount_rate.Name] = (
             real_discount_rate_parameter())
         self.nominal_discount_rate = self.OutputParameterDict[self.nominal_discount_rate.Name] = (
@@ -4214,6 +4216,8 @@ class Economics:
         self.ProjectIRR.value = non_calculated_output_placeholder_val  # SAM calculates After-Tax IRR instead
         self.after_tax_irr.value = self.sam_economics_calculations.after_tax_irr.quantity().to(
             convertible_unit(self.ProjectIRR.CurrentUnits)).magnitude
+        self.after_tax_mirr.value = self.sam_economics_calculations.after_tax_mirr.quantity().to(
+            convertible_unit(self.after_tax_mirr.CurrentUnits)).magnitude
 
         self.ProjectMOIC.value = self.sam_economics_calculations.moic.value
         self.ProjectVIR.value = self.sam_economics_calculations.project_vir.value

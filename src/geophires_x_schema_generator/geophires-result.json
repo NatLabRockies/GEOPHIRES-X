@@ -146,6 +146,11 @@
           "description": "The After-tax IRR (internal rate of return) is the nominal discount rate that corresponds to a net present value (NPV) of zero for PPA SAM Economic models. See https://samrepo.nrelcloud.org/help/mtf_irr.html.",
           "units": "%"
         },
+        "After-tax MIRR": {
+          "type": "number",
+          "description": "The After-tax MIRR (modified internal rate of return) for SAM Economic Models, calculated from the same after-tax cash flow as After-tax IRR and Project NPV. Negative cash flows are discounted and positive cash flows are compounded at the nominal discount rate, which is used as both the finance rate and the reinvestment rate, so MIRR exceeds the nominal discount rate exactly when Project NPV is positive. Unlike IRR, MIRR has a unique value and does not assume that returns are reinvested at the IRR itself. See https://numpy.org/numpy-financial/latest/mirr.html.",
+          "units": "%"
+        },
         "Project VIR=PI=PIR": {
           "type": "number",
           "description": "Project Value Investment Ratio. Value Investment Ratio (VIR). VIR is frequently referred to interchangeably as Profitability Index (PI) or Profit Investment Ratio (PIR) in financial literature. All three terms describe the same fundamental ratio: the present value of future cash flows divided by the initial investment. For SAM Economic Models, this metric is calculated as the Levered Equity Profitability Index. It is calculated as the Present Value of After-Tax Equity Cash Flows (Returns) divided by the Present Value of Equity Invested. It measures the efficiency of the sponsor's specific capital contribution, accounting for leverage.",

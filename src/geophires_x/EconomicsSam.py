@@ -248,6 +248,7 @@ def calculate_sam_economics(model: Model) -> SamEconomicsCalculations:
     )
 
     sam_economics.after_tax_irr.value = sf(_get_after_tax_irr_pct(single_owner, cash_flow_operational_years, model))
+    sam_economics.after_tax_mirr.value = sf(_get_after_tax_mirr_pct(single_owner, cash_flow_operational_years, model))
 
     sam_economics.project_npv.value = sf(_get_project_npv_musd(single_owner, cash_flow_operational_years, model))
 
@@ -340,11 +341,19 @@ def calculate_sam_economics(model: Model) -> SamEconomicsCalculations:
     return sam_economics
 
 
-def _get_project_npv_musd(single_owner: Singleowner, cash_flow: list[list[Any]], model: Model) -> float:
+def _get_combined_after_tax_cash_flow_usd(cash_flow: list[list[Any]], model: Model) -> list[float]:
+    """
+    After-tax cash flow from the start of construction: the pre-revenue after-tax net cash flow, followed by SAM's
+    operational Total after-tax returns. Project NPV, After-tax IRR and After-tax MIRR are all calculated from it.
+    """
     pre_revenue_costs: PreRevenueCostsAndCashflow = calculate_pre_revenue_costs_and_cashflow(model)
     pre_revenue_cash_flow = pre_revenue_costs.after_tax_net_cash_flow_usd
     operational_cash_flow = _cash_flow_profile_row(cash_flow, 'Total after-tax returns ($)')
-    combined_cash_flow = pre_revenue_cash_flow + operational_cash_flow[1:]
+    return pre_revenue_cash_flow + operational_cash_flow[1:]
+
+
+def _get_project_npv_musd(single_owner: Singleowner, cash_flow: list[list[Any]], model: Model) -> float:
+    combined_cash_flow = _get_combined_after_tax_cash_flow_usd(cash_flow, model)
 
     true_npv_usd = npf.npv(
         _calculate_nominal_discount_rate_and_wacc_pct(model, single_owner)[0] / 100.0, combined_cash_flow
@@ -381,13 +390,23 @@ def _get_levelized_cost_non_electricity_type_nominal_usd_per_mmbtu(
 
 # noinspection PyUnusedLocal
 def _get_after_tax_irr_pct(single_owner: Singleowner, cash_flow: list[list[Any]], model: Model) -> float:
-    pre_revenue_costs: PreRevenueCostsAndCashflow = calculate_pre_revenue_costs_and_cashflow(model)
-    pre_revenue_cash_flow = pre_revenue_costs.after_tax_net_cash_flow_usd
-    operational_cash_flow = _cash_flow_profile_row(cash_flow, 'Total after-tax returns ($)')
-    combined_cash_flow = pre_revenue_cash_flow + operational_cash_flow[1:]
+    combined_cash_flow = _get_combined_after_tax_cash_flow_usd(cash_flow, model)
     after_tax_irr_pct = npf.irr(combined_cash_flow) * 100.0
 
     return after_tax_irr_pct
+
+
+def _get_after_tax_mirr_pct(single_owner: Singleowner, cash_flow: list[list[Any]], model: Model) -> float:
+    """
+    MIRR of the same after-tax cash flow as Project NPV and After-tax IRR, with the nominal discount rate (the rate
+    Project NPV uses) as both the finance rate and the reinvestment rate, so that MIRR > nominal discount rate exactly
+    when Project NPV > 0. NaN if the cash flow has no positive or no negative values.
+    """
+    combined_cash_flow = _get_combined_after_tax_cash_flow_usd(cash_flow, model)
+    nominal_discount_rate = _calculate_nominal_discount_rate_and_wacc_pct(model, single_owner)[0] / 100.0
+    after_tax_mirr_pct = npf.mirr(combined_cash_flow, nominal_discount_rate, nominal_discount_rate) * 100.0
+
+    return after_tax_mirr_pct
 
 
 def _cash_flow_profile_row(cash_flow: list[list[Any]], row_name: str) -> list[Any]:

@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import numpy as np
 import numpy_financial as npf
@@ -31,6 +32,7 @@ from geophires_x.EconomicsSam import (
     _calculate_nominal_discount_rate_from_real_and_inflation_pct,
     validate_read_parameters,
 )
+import geophires_x.EconomicsSam as economics_sam
 from geophires_x.EconomicsSamCalculations import SamEconomicsCalculations
 from geophires_x.GeoPHIRESUtils import sig_figs, quantity, is_float
 
@@ -940,6 +942,55 @@ class EconomicsSamTestCase(BaseTestCase):
         self.assertEqual(([21], [0]), _get_fed_and_state_tax_rates(0.21))
         self.assertEqual(([21], [9]), _get_fed_and_state_tax_rates(0.3))
         self.assertEqual(([10], [0]), _get_fed_and_state_tax_rates(0.1))
+
+    def test_after_tax_mirr(self):
+        """
+        After-tax MIRR is numpy-financial's MIRR of the same cash flow that Project NPV and After-tax IRR use, with the
+        nominal discount rate as both the finance and reinvestment rates, so it exceeds the nominal discount rate
+        exactly when Project NPV is positive.
+        """
+
+        original_combined_cash_flow = economics_sam._get_combined_after_tax_cash_flow_usd
+        series: list[list[float]] = []
+
+        def _capture(*args, **kwargs):
+            cf = original_combined_cash_flow(*args, **kwargs)
+            series.append(list(cf))
+            return cf
+
+        for sale_price in [0.04, 0.15]:
+            with self.subTest(sale_price=sale_price):
+                series.clear()
+
+                # Nested rather than parenthesized context managers, which need Python 3.10+
+                with patch.object(economics_sam, '_get_combined_after_tax_cash_flow_usd', side_effect=_capture):
+                    with patch.object(economics_sam.npf, 'mirr', wraps=npf.mirr) as mirr_spy:
+                        m = self._new_model(
+                            Path(self._egs_test_file_path()),
+                            additional_params={'Starting Electricity Sale Price': sale_price},
+                        )
+
+                econ = m.economics
+                cash_flow, finance_rate, reinvest_rate = mirr_spy.call_args.args
+
+                # Same series for Project NPV, After-tax IRR and After-tax MIRR
+                self.assertGreaterEqual(len(series), 3)
+                self.assertTrue(all(s == list(cash_flow) for s in series[-3:]))
+
+                # Both rates are the reported nominal discount rate
+                self.assertEqual(finance_rate, reinvest_rate)
+                self.assertAlmostEqual(econ.nominal_discount_rate.value / 100.0, finance_rate, delta=1e-4)
+
+                expected_mirr_pct = npf.mirr(cash_flow, finance_rate, reinvest_rate) * 100.0
+                mirr_pct = econ.after_tax_mirr.value
+                self.assertAlmostEqual(expected_mirr_pct, mirr_pct, delta=abs(expected_mirr_pct) * 1e-4)
+                self.assertEqual(econ.ProjectNPV.value > 0, mirr_pct > finance_rate * 100.0)
+
+                result = self._get_result_from_model(m)
+                self.assertAlmostEqual(
+                    mirr_pct, result.result['ECONOMIC PARAMETERS']['After-tax MIRR']['value'], delta=0.006
+                )
+                self.assertEqual('%', result.result['ECONOMIC PARAMETERS']['After-tax MIRR']['unit'])
 
     def test_nan_after_tax_irr_output_param(self):
         """

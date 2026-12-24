@@ -60,6 +60,17 @@ The following table describes how GEOPHIRES parameters are transformed into SAM 
 .. TODO: Generate this programmatically (like schema generator) to prevent drift between code and documentation.
 .. </RST_Comment>
 
+### After-tax MIRR
+
+`After-tax MIRR` (modified internal rate of return) is reported alongside `After-tax IRR`. It is calculated with
+[numpy-financial's `mirr`](https://numpy.org/numpy-financial/latest/mirr.html) from the same after-tax cash flow as
+`After-tax IRR` and `Project NPV`, starting at the beginning of construction, with the nominal discount rate as both the
+finance rate (for negative cash flows) and the reinvestment rate (for positive cash flows). Because both rates equal the
+rate that `Project NPV` uses, `After-tax MIRR` is greater than the nominal discount rate exactly when `Project NPV` is
+positive. Unlike IRR, MIRR has a single value even when the cash flow changes sign more than once (for example, with
+redrilling), and does not assume that returns are reinvested at the IRR itself. If the cash flow has no positive or no
+negative values, `After-tax MIRR` is reported as NaN.
+
 ### Limitations
 
 1. The following power plant types/surface applications are not supported: Heat Pump, District Heating, and Reservoir Thermal Energy Storage (SUTRA). Subcritical ORC, Supercritical ORC, Single Flash, Double Flash, Industrial heat, and Absorption Chiller power plant types are supported.
