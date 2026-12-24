@@ -14,8 +14,11 @@ Electricity generation from the wellhead state computed by the coupled wellbore 
   supercritical ORC fit up to Coupled Wellbore ORC Maximum Wellhead Temperature and the double-flash fit above it. A
   sub-critical two-phase wellhead of steam quality x is served by a wet double flash: the double-flash correlation on
   the separated liquid at the saturation temperature of the wellhead pressure plus the dry-steam turbine work of the
-  steam fraction expanded from the wellhead pressure (the coupled-wellbore cycle's two-stage turbine), which is
-  continuous in x as x goes to 0. A superheated or vapor-like supercritical wellhead is served by the
+  steam fraction (the coupled-wellbore cycle's two-stage turbine), which is continuous in x as x goes to 0. The
+  turbine admits the steam at the wellhead pressure up to Coupled Wellbore Wet Double Flash Maximum Admission Pressure
+  (4 MPa by default). Steam separated at a higher pressure is throttled to it; the moisture that forms is separated
+  and valued with the double-flash correlation at the admission pressure. A superheated or vapor-like supercritical
+  wellhead is served by the
   coupled-wellbore cycle, as under cycle-only; a dense (liquid-like) supercritical wellhead, whose enthalpy is below
   that cycle's own binary/flash selection boundary, is served by the liquid correlations at the wellhead temperature
   like a sub-critical liquid, so that the plant is continuous across the critical pressure. The liquid-water
@@ -63,7 +66,7 @@ from .OptionList import CoupledWellborePlantPolicy, EndUseOptions, PlantType
 from .Parameter import floatParameter, intParameter, OutputParameter
 from .SurfacePlant import SurfacePlant
 from .SurfacePlantUtils import liquid_plant_correlation
-from .Units import Units, PercentUnit, TemperatureUnit
+from .Units import Units, PercentUnit, PressureUnit, TemperatureUnit
 from geophires_x.GeoPHIRESUtils import enthalpy_water_kJ_per_kg, quantity
 import geophires_x.Model as Model
 
@@ -86,10 +89,11 @@ PLANT_PATH_COST_TYPES = {
     'correlation_orc': PlantType.SUPER_CRITICAL_ORC,
     'correlation_double_flash': PlantType.DOUBLE_FLASH,
     # TODO: the wet double flash is two turbine trains, a double-flash plant for the separated liquid and a steam turbine
-    # admitted at the wellhead pressure (3-20 MPa, far above geothermal practice) for the steam share, but is costed
-    # as one double-flash plant. Splitting it into GEOPHIRES's double- and single-flash correlations moves the plant
-    # cost by only -2 to -5 % (single flash is costed 20 % below double flash, and the economies of scale are weak),
-    # so the missing premium needs a high-pressure steam turbine cost, which GEOPHIRES has no correlation for.
+    # for the steam share, but is costed as one double-flash plant. Splitting it into GEOPHIRES's double- and
+    # single-flash correlations moves the plant cost by only -2 to -5 % (single flash is costed 20 % below double
+    # flash, and the economies of scale are weak). The steam turbine admits at no more than Coupled Wellbore Wet Double
+    # Flash Maximum Admission Pressure (4 MPa by default), which is above the 0.5-2 MPa of most geothermal steam
+    # turbines; GEOPHIRES has no cost correlation for the difference.
     'wet_double_flash': PlantType.DOUBLE_FLASH,
     f'{COUPLED_WELLBORE_PATH_PREFIX}binary': PlantType.SUPER_CRITICAL_ORC,
     f'{COUPLED_WELLBORE_PATH_PREFIX}flash': PlantType.SINGLE_FLASH,
@@ -143,7 +147,8 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
             'correlation-first: per time step, a sub-critical liquid wellhead is served by GEOPHIRES\'s supercritical '
             'ORC correlation (up to Coupled Wellbore ORC Maximum Wellhead Temperature) or double-flash correlation, '
             'a sub-critical two-phase wellhead by a wet double flash (double-flash correlation on the separated '
-            'liquid plus the dry-steam turbine work of the steam fraction), a dense supercritical wellhead by the '
+            'liquid plus the dry-steam turbine work of the steam fraction, admitted at no more than Coupled Wellbore '
+            'Wet Double Flash Maximum Admission Pressure), a dense supercritical wellhead by the '
             'liquid correlations and a superheated or vapor-like supercritical wellhead by the coupled-wellbore '
             'cycle. best-output: per time step, the admissible path (as under correlation-first, plus the '
             'coupled-wellbore cycle for a two-phase wellhead and both liquid correlations for a liquid one, the ORC '
@@ -164,6 +169,25 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
             'a hotter one by the double-flash correlation. Under best-output, a hotter liquid wellhead can still take '
             'the ORC correlation, valued at this temperature (the enthalpy above it is not converted), when that '
             'yields more than the double-flash correlation.',
+        )
+
+        self.wet_double_flash_max_admission_pressure = self.ParameterDict[
+            self.wet_double_flash_max_admission_pressure.Name
+        ] = floatParameter(
+            'Coupled Wellbore Wet Double Flash Maximum Admission Pressure',
+            DefaultValue=4000.0,
+            Min=100.0,
+            Max=22064.0,
+            UnitType=Units.PRESSURE,
+            PreferredUnits=PressureUnit.KPASCAL,
+            CurrentUnits=PressureUnit.KPASCAL,
+            ToolTipText='Highest pressure at which the steam turbine of the wet double flash admits steam. Steam '
+            'separated at a higher wellhead pressure is throttled to this pressure; the moisture that forms is '
+            'separated and valued with the double-flash correlation, and the dry steam is expanded from this '
+            'pressure. Saturated steam expanded from 7 to 20 MPa would leave the turbine at a steam quality of 0.78 '
+            'to 0.67; from 4 MPa it leaves at 0.81, and from 1 MPa at 0.85. The limit lowers the work of the steam '
+            'share by 6% at a 7 MPa wellhead and by 8% at 10 MPa. A value at or above the wellhead pressure leaves '
+            'the steam unthrottled.',
         )
 
         self.coupled_power_cycle = self.OutputParameterDict[self.coupled_power_cycle.Name] = OutputParameter(
@@ -423,12 +447,11 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
         if path == 'correlation_double_flash':
             return A_df * etau_df * nprod * flow_rate_kgs, A_df
 
-        # TODO: the steam fraction is expanded from the full wellhead pressure without the exit-moisture limit of
-        # geothermal practice (x >= 0.85): from 7-20 MPa the turbine exit quality is 0.78-0.67. A real plant would admit
-        # at ~3-4 MPa, which gives about the same specific work here (~0.67 MJ/kg of steam), so the output is barely
-        # affected; the plant as drawn is just not buildable. See also the PLANT_PATH_COST_TYPES TODO.
         # wet double flash: the double-flash correlation on the separated liquid at the saturation temperature of the
-        # wellhead pressure, plus the dry-steam turbine work of the steam fraction.
+        # wellhead pressure, plus the dry-steam turbine work of the steam fraction, admitted at no more than Coupled
+        # Wellbore Wet Double Flash Maximum Admission Pressure (_throttled_steam_work_MJkg).
+        # TODO: the exhaust is still wetter than the x >= 0.85 of geothermal practice: 0.81 for saturated steam admitted
+        # at 4 MPa (0.78-0.67 from 7-20 MPa without the limit). See also the PLANT_PATH_COST_TYPES TODO.
         quality = float(ts.wellhead_quality)
         if ts.wellhead_phase == 'single_phase_vapor':
             quality = 1.0
@@ -449,11 +472,46 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
                 'saturated-vapor or two-phase wellhead must sit below the critical pressure and above the condenser '
                 'pressure of the coupled-wellbore power cycle)'
             )
+        steam_work_MJkg = dry_steam_work_MJkg * derate
+        admission_MPa = float(self.wet_double_flash_max_admission_pressure.quantity().to('MPa').magnitude)
+        if quality > 0.0 and whp_MPa > admission_MPa:
+            steam_work_MJkg = self._throttled_steam_work_MJkg(whp_MPa, admission_MPa, T_ambient, derate)
+            if not math.isfinite(steam_work_MJkg):
+                return (
+                    f'no dry-steam turbine work at the admission pressure of {admission_MPa:.2f} MPa '
+                    f'({self.wet_double_flash_max_admission_pressure.Name}), which must lie above the condenser '
+                    'pressure of the coupled-wellbore power cycle'
+                )
         liquid_MW = (1.0 - quality) * float(A_sat) * float(etau_sat)
-        steam_MW = quality * dry_steam_work_MJkg * derate if quality > 0.0 else 0.0
+        steam_MW = quality * steam_work_MJkg if quality > 0.0 else 0.0
         exergy = float(ts.exergy_rate_MW)
         availability = exergy / flow_rate_kgs if math.isfinite(exergy) and exergy > 0 else float(A_sat)
         return nprod * flow_rate_kgs * (liquid_MW + steam_MW), availability
+
+    @staticmethod
+    def _throttled_steam_work_MJkg(whp_MPa: float, admission_MPa: float, T_ambient: float, derate: float) -> float:
+        """
+        Net work [MJ/kg] of saturated steam separated at the wellhead pressure and throttled to the admission pressure
+        of the steam turbine, or NaN when the turbine model has no work at that pressure.
+
+        The enthalpy of saturated steam peaks near 3 MPa, so steam throttled from a higher pressure is slightly wet at
+        an admission pressure of 3 MPa or more: 4 % moisture from 10 MPa to 4 MPa, 23 % from 20 MPa. The dry share is
+        expanded from the admission pressure and derated by the parasitic load. The moisture is separated and joins the
+        liquid train, valued with the double-flash correlation at the saturation temperature of the admission pressure.
+        At a lower admission pressure the throttled steam can be superheated (by up to 26 kJ/kg at 1 MPa); that
+        superheat is not used. At a wellhead pressure equal to the admission pressure this is the unthrottled dry-steam
+        work.
+        """
+        plant = SurfacePlantCoupledWellbore
+        dry_steam_work_MJkg = plant._dry_steam_work_MJkg(admission_MPa)
+        if not math.isfinite(dry_steam_work_MJkg):
+            return float('nan')
+        h_separated_steam_MJkg = CP.PropsSI('H', 'P', whp_MPa * 1e6, 'Q', 1, 'Water') / 1e6
+        dry_share = plant._steam_quality(admission_MPa, h_separated_steam_MJkg)
+        A_moisture, etau_moisture, _ = liquid_plant_correlation(
+            plant._saturation_temperature_C(admission_MPa), T_ambient, PlantType.DOUBLE_FLASH
+        )
+        return dry_share * dry_steam_work_MJkg * derate + (1.0 - dry_share) * float(A_moisture) * float(etau_moisture)
 
     def _candidate_paths(self, ts, orc_max_temperature_C: float) -> list:
         """

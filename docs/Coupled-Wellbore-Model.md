@@ -470,6 +470,7 @@ a constant heat capacity is used across the peak. With other wellbore models, GE
 | Coupled Wellbore Power Cycle Parasitic Load | 0.10 | derate of the gross coupled-wellbore cycle (4) |
 | Coupled Wellbore Plant Policy | 1 (cycle-only) | 1 cycle-only / 2 correlation-first / 3 best-output (4) |
 | Coupled Wellbore ORC Maximum Wellhead Temperature | 245 °C | ORC/double-flash boundary for liquid wellheads (4) |
+| Coupled Wellbore Wet Double Flash Maximum Admission Pressure | 4000 kPa | highest steam turbine inlet pressure of the wet double flash (4) |
 
 The inflow property model, the Productivity Index reference fluid, the two pump parameters and the plant policy take
 the number of a value or its name:
@@ -643,8 +644,23 @@ flash elsewhere._
 |---|---|---|---|
 | `correlation_orc` | `n ṁ A(T) η_u(T)`: GEOPHIRES supercritical ORC correlation at `min(T_wh, 245 °C)` | net (as GEOPHIRES's correlations) | supercritical ORC |
 | `correlation_double_flash` | GEOPHIRES double-flash correlation at `min(T_wh, 375 °C)` | net | double flash |
-| `wet_double_flash` | `n ṁ [(1 − x) A η_u(T_sat(P_wh)) + x · w_dry(P_wh) · (1 − parasitic)]`: the double-flash correlation on the separated liquid, plus the dry-steam turbine work of the steam | mixed | double flash |
+| `wet_double_flash` | `n ṁ [(1 − x) A η_u(T_sat(P_wh)) + x · w_steam]`: the double-flash correlation on the separated liquid, plus the turbine work of the steam (below) | mixed | double flash |
 | `coupled_wellbore_binary` / `_flash` | `n · W_gross · (1 − parasitic)` | gross, derated | supercritical ORC / single flash |
+
+**Steam turbine of the wet double flash.** Up to Coupled Wellbore Wet Double Flash Maximum Admission Pressure (4 MPa
+by default), the steam separated at the wellhead pressure enters the turbine as it is:
+`w_steam = w_dry(P_wh) · (1 − parasitic)`, with `w_dry` the work of saturated steam in the two-stage turbine of 2.4.
+Steam separated at a higher pressure is throttled to the admission pressure `P_a` first.
+
+- The enthalpy of saturated steam peaks near 3 MPa, so steam throttled from a higher pressure is slightly wet: a
+  share `y` stays dry, 0.96 from 10 MPa to 4 MPa and 0.77 from 20 MPa.
+- The dry share drives the turbine from `P_a`. The moisture is separated and valued with the double-flash correlation
+  at `T_sat(P_a)`: `w_steam = y · w_dry(P_a) · (1 − parasitic) + (1 − y) A η_u(T_sat(P_a))`.
+- The limit follows the review (R11). Without it, saturated steam expanded from 7–20 MPa leaves the turbine at a
+  quality of 0.78–0.67. From 4 MPa it leaves at 0.81, and from 1 MPa at 0.85.
+- The limit lowers the work of the steam share by 6 % at a 7 MPa wellhead, 8 % at 10 MPa and 10 % at 15 MPa. SHR-4
+  under correlation-first, whose wellhead steam near 10 MPa counts as saturated, makes 129.6 MW with the limit and
+  141.5 MW without it. See K10.
 
 **Parasitic load.** Coupled Wellbore Power Cycle Parasitic Load (default 10 %) derates only the gross terms. Scott
 (2026) gives 5–15 % of gross for cooling, gas extraction, feed pumps and generator losses. Production and injection
@@ -748,7 +764,7 @@ percent; **medium** matters in some regimes; **low** is a numerical or reporting
 | K7 | Coupling | One flow rate per well for the whole lifetime. The wellhead pressure declines instead; an operator would choke back or re-optimize. | medium |
 | K8 | Coupling | Between solve points, power is interpolated linearly while the phase and cycle labels come from the nearest solve. Across a binary/flash or phase transition, the interpolated power blends two cycles. | low |
 | K9 | Plant | The parasitic load derates only the gross paths. Whether GEOPHIRES's correlations are net of in-plant parasitics (fans, feed pumps) is asserted in the module but not in their source. | high |
-| K10 | Plant | The wet double flash expands the steam fraction from the full wellhead pressure (3–20 MPa) with no exit-moisture limit, so exit quality falls to 0.67–0.78 at 7–20 MPa. It is costed as one double-flash plant, with no high-pressure steam turbine premium. Output is barely affected; the plant as drawn is not buildable. | medium |
+| K10 | Plant | _Fixed:_ the wet double flash expanded the steam fraction from the full wellhead pressure (3–20 MPa), so exit quality fell to 0.67–0.78 at 7–20 MPa and the plant needed a high-pressure steam turbine. The steam is now admitted at 4 MPa at most (4), which lowers the work of the steam share by up to 10 %. _Remaining:_ the exhaust quality at 4 MPa admission is 0.81, still below the 0.85 of geothermal practice, which this turbine model reaches at 1 MPa. The plant is costed as one double-flash plant, although it has a second turbine train for the steam. | medium |
 | K11 | Plant | _Fixed._ Under cycle-only, the plant was costed by the cycle of the first time step, whereas the module documentation says the path serving most of the lifetime. It is now costed by that path, as under the other policies. | low |
 | K12 | Pump | _Fixed._ The pumped wellhead target (`P_sat(T_intake)` + margin) was independent of the self-flow floor. A well below the floor could be "pumped" with ΔP = 0 and still deliver below the floor. The target is now at least the floor (2.3). This changes pumped wells with an intake below about 162 °C; SHR-6, with a 200 °C intake, is unchanged. | low |
 | K13 | Pump | The envelope (1500 m, 250 °C) represents an electric submersible pump; the pump is costed with GEOPHIRES's generic production pump correlation. | medium |

@@ -1685,7 +1685,7 @@
       "maximum": 0.5
     },
     "Coupled Wellbore Plant Policy": {
-      "description": "1: cycle-only; 2: correlation-first; 3: best-output. cycle-only: the coupled-wellbore power cycle (the binary/flash cycle of superhot-wellbore) at every time step. correlation-first: per time step, a sub-critical liquid wellhead is served by GEOPHIRES's supercritical ORC correlation (up to Coupled Wellbore ORC Maximum Wellhead Temperature) or double-flash correlation, a sub-critical two-phase wellhead by a wet double flash (double-flash correlation on the separated liquid plus the dry-steam turbine work of the steam fraction), a dense supercritical wellhead by the liquid correlations and a superheated or vapor-like supercritical wellhead by the coupled-wellbore cycle. best-output: per time step, the admissible path (as under correlation-first, plus the coupled-wellbore cycle for a two-phase wellhead and both liquid correlations for a liquid one, the ORC correlation above its ceiling valued at the ceiling) that yields the most electricity. The value can be given by its name in place of its number.",
+      "description": "1: cycle-only; 2: correlation-first; 3: best-output. cycle-only: the coupled-wellbore power cycle (the binary/flash cycle of superhot-wellbore) at every time step. correlation-first: per time step, a sub-critical liquid wellhead is served by GEOPHIRES's supercritical ORC correlation (up to Coupled Wellbore ORC Maximum Wellhead Temperature) or double-flash correlation, a sub-critical two-phase wellhead by a wet double flash (double-flash correlation on the separated liquid plus the dry-steam turbine work of the steam fraction, admitted at no more than Coupled Wellbore Wet Double Flash Maximum Admission Pressure), a dense supercritical wellhead by the liquid correlations and a superheated or vapor-like supercritical wellhead by the coupled-wellbore cycle. best-output: per time step, the admissible path (as under correlation-first, plus the coupled-wellbore cycle for a two-phase wellhead and both liquid correlations for a liquid one, the ORC correlation above its ceiling valued at the ceiling) that yields the most electricity. The value can be given by its name in place of its number.",
       "type": "integer",
       "units": null,
       "category": "Surface Plant",
@@ -1718,6 +1718,15 @@
       "default": 245.0,
       "minimum": 150.0,
       "maximum": 300.0
+    },
+    "Coupled Wellbore Wet Double Flash Maximum Admission Pressure": {
+      "description": "Highest pressure at which the steam turbine of the wet double flash admits steam. Steam separated at a higher wellhead pressure is throttled to this pressure; the moisture that forms is separated and valued with the double-flash correlation, and the dry steam is expanded from this pressure. Saturated steam expanded from 7 to 20 MPa would leave the turbine at a steam quality of 0.78 to 0.67; from 4 MPa it leaves at 0.81, and from 1 MPa at 0.85. The limit lowers the work of the steam share by 6% at a 7 MPa wellhead and by 8% at 10 MPa. A value at or above the wellhead pressure leaves the steam unthrottled.",
+      "type": "number",
+      "units": "kPa",
+      "category": "Surface Plant",
+      "default": 4000.0,
+      "minimum": 100.0,
+      "maximum": 22064.0
     },
     "Dead-state Pressure": {
       "description": "",

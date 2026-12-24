@@ -1040,7 +1040,26 @@ class CoupledWellBoresTestCase(BaseTestCase):
             wellhead_quality=float('nan'),
         )
         self.assertEqual(set(plant.coupled_plant_path), {'wet_double_flash'})
+        # ...throttled from 16 MPa to the 4 MPa admission pressure of the steam turbine: 13 % of it condenses
+        throttled_work = SurfacePlantCoupledWellbore._throttled_steam_work_MJkg(16.0, 4.0, T_ambient, derate)
+        self.assertAlmostEqual(plant.ElectricityProduced.value[0], nprod * flow * throttled_work, delta=1e-9)
+        self.assertAlmostEqual(
+            throttled_work, 0.9 * SurfacePlantCoupledWellbore._dry_steam_work_MJkg(16.0) * derate, delta=0.01
+        )
+        # ...and expanded from the wellhead pressure when the admission pressure allows it
+        admission_pressure = model.surfaceplant.wet_double_flash_max_admission_pressure
+        admission_pressure.value = 22064.0
+        plant = self._plant_on(
+            model,
+            wellhead_phase='single_phase_vapor',
+            whp_MPa=16.0,
+            T_wellhead_C=348.0,
+            h_wellhead_MJkg=h_g + 0.01,
+            dry_steam_work_MJkg=0.55,
+            wellhead_quality=float('nan'),
+        )
         self.assertAlmostEqual(plant.ElectricityProduced.value[0], nprod * flow * 0.55 * derate, delta=1e-9)
+        admission_pressure.value = 4000.0
         plant = self._plant_on(
             model,
             wellhead_phase='single_phase_vapor',
