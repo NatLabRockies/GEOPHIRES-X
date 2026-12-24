@@ -93,7 +93,7 @@ pip install -e ".[coupled-wellbore]"
 To install the package on its own:
 
 ```
-pip install git+https://github.com/softwareengineerprogrammer/superhot-wellbore.git@v1.2.0
+pip install git+https://github.com/softwareengineerprogrammer/superhot-wellbore.git@v1.3.0
 ```
 
 ### What changes compared with the standard wellbore model
@@ -222,13 +222,18 @@ A one-dimensional, vertical, constant-diameter pipe, marched from the feedzone t
 **Momentum:**
 
 ```
-dP/dz = −ρ_m g − f ρ_m v² / (2D)
+dP/dz = −ρ_m g − f ρ_m v² / (2D) − ρ_m v dv/dz
 ```
 
-- The acceleration term `ρ v dv/dz` is omitted, following Nathenson (1974). The package cites Tonkin et al. (2021,
-  section 7.1): omitting it overestimated the wellhead pressure by about 35–40 % in an aggressively flashing test
-  case. The package argues the term is small for the single-phase or high-quality flow of superhot wells. See K5 and
-  R4.
+- The last term is the convective acceleration: the pressure it takes to accelerate fluid that expands on its way up.
+  With `v = ṁ / (ρ A)` it is `ρ v dv/dz = −(ṁ/A)² ρ⁻² dρ/dz`, evaluated with the density gradient that the energy
+  equation uses for its kinetic-energy term.
+- Scott (2026) omits the term, following Nathenson (1974), and so does superhot-wellbore by default. GEOPHIRES includes
+  it unless Coupled Wellbore Convective Acceleration is False, as the review recommends (R4).
+- The term is small for a dense, slow column and grows with velocity. It lowers SHR-4's initial wellhead pressure of
+  10.1 MPa by 8 kPa. For steam that reaches the surface at 2.3 MPa and 100 m/s it is 74 kPa (3.1 %), and for a
+  flashing liquid column at 90 kg/s it is 153 kPa (7.0 %). Tonkin et al. (2021, section 7.1) report a wellhead
+  pressure 35–40 % too high without it in an aggressively flashing test case. See K5.
 - `f` is the Darcy friction factor from the Swamee–Jain explicit approximation of Colebrook. It is evaluated with the
   mixture density and viscosity, with casing roughness 0.046 mm by default. There is no two-phase multiplier.
 
@@ -238,7 +243,7 @@ dP/dz = −ρ_m g − f ρ_m v² / (2D)
 dh/dz = −g + (ṁ/A)² ρ⁻³ dρ/dz − U (T − T_rock(z)) / ṁ
 ```
 
-- The kinetic-energy term is kept here, although the acceleration term is omitted from momentum.
+- The kinetic-energy term is always included, with or without the acceleration term in the momentum equation.
 - Friction does not appear because the equation is written in total enthalpy.
 - `U` is a heat loss coefficient per metre of well (W/m/K), constant in depth and in time. The default is 2.5 W/m/K,
   from Albertsson et al. (2003) for a 9⅝ in well in basalt after one year of production.
@@ -273,7 +278,10 @@ pressure reaches zero. A well reaches the surface only if the march ends at the 
 
 **Choked flow.** Flagged when the velocity reaches the sound speed. In the two-phase region that is the
 homogeneous-equilibrium sound speed of the mixture, `c² = (∂P/∂ρ)_s`. The flag does not change the march: there is no
-critical-flow closure. See K2 and R6.
+critical-flow closure. With the acceleration term, the momentum and energy equations together give a pressure gradient
+with `1 − (v/c)²` in its denominator, so the gradient steepens as the velocity nears the sound speed. A flow rate
+beyond what the well can carry runs out of pressure below the surface, with or without the term, and the state fails.
+See K2 and R6.
 
 ### 2.3 Production pump stage
 
@@ -303,11 +311,12 @@ The main decision rules:
   - `enforce` (2) fails the state;
   - `omit` (3) leaves a well that reaches the surface unpumped, below the floor.
 - **Target and pressure rise.** The pumped wellhead pressure is Production Wellhead Pressure, if given with a flow
-  rate, or else `P_sat(T_intake) + NPSH margin`. The pressure rise ΔP is found by re-marching the section above the
-  pump (secant iteration with bisection safeguard, ±0.01 MPa).
+  rate, or else the greater of `P_sat(T_intake) + NPSH margin` and the floor. The floor governs for an intake below
+  about 162 °C, where the vapor pressure plus the margin is less than 1 MPa. The pressure rise ΔP is found by
+  re-marching the section above the pump (secant iteration with bisection safeguard, ±0.01 MPa).
   - Pump losses heat the fluid: `h₂ = h₁ + ΔP/(ρ₁ η)`.
   - Pump power per well is `ṁ ΔP / (ρ₁ η)`, where η is Circulation Pump Efficiency.
-  - If the unpumped well already meets the target (it was pumped only because it was below the floor), ΔP = 0.
+  - If the unpumped well already meets the target, which can happen only under `always`, ΔP = 0.
 
 | Flag | Meaning |
 |---|---|
@@ -449,13 +458,14 @@ a constant heat capacity is used across the peak. With other wellbore models, GE
 | Coupled Wellbore Productivity Index Reference Temperature | 200 °C | temperature of that liquid water, taken at `P_res,0` |
 | Coupled Wellbore Casing Roughness | 4.6×10⁻⁵ m | absolute roughness for Swamee–Jain |
 | Coupled Wellbore Heat Loss Coefficient | 2.5 W/m/K | `U` per metre of well |
+| Coupled Wellbore Convective Acceleration | True | include `ρ v dv/dz` in the momentum equation (2.2); False is the equation of Scott (2026) |
 | Coupled Wellbore Integration Step | 10 m | march step Δz (whole metres) |
 | Coupled Wellbore Maximum Solve Points | 8 | coupled solves per history (or per redrilling period); 0 = every time step |
 | Coupled Wellbore Pump Policy | 2 (auto) | 1 never / 2 auto / 3 always (2.3) |
 | Coupled Wellbore Pump Envelope | 1 (flag) | 1 flag / 2 enforce / 3 omit (2.3) |
 | Coupled Wellbore Pump Maximum Depth | 1500 m | pump setting depth limit |
 | Coupled Wellbore Pump Maximum Intake Temperature | 250 °C | pump intake temperature limit |
-| Coupled Wellbore Minimum Self-Flow Wellhead Pressure | 1000 kPa | self-flow floor under `auto` |
+| Coupled Wellbore Minimum Self-Flow Wellhead Pressure | 1000 kPa | self-flow floor under `auto`; also the lowest pumped wellhead pressure |
 | Coupled Wellbore Pump NPSH Margin | 344.7 kPa | intake margin above vapor pressure; also the pumped wellhead margin |
 | Coupled Wellbore Power Cycle Parasitic Load | 0.10 | derate of the gross coupled-wellbore cycle (4) |
 | Coupled Wellbore Plant Policy | 1 (cycle-only) | 1 cycle-only / 2 correlation-first / 3 best-output (4) |
@@ -733,14 +743,14 @@ percent; **medium** matters in some regimes; **low** is a numerical or reporting
 | K2 | Wellbore | _Verified and fixed._ Choked flow was detected as velocity > sound speed, and the sound speed is undefined (NaN) for two-phase states, so choking was never detected in two-phase flow. Two-phase states are now checked against the homogeneous-equilibrium sound speed, and choking sets the same flag as in single-phase flow (R6). Detection only sets a flag; it does not fail the state. | medium |
 | K3 | Numerics | _Verified and fixed._ The march loop ran from the feedzone to depth 0 inclusive and stored post-step pressure and enthalpy against pre-step depth. It integrated `depth + Δz`, and the stored wellhead temperature lagged the stored wellhead pressure and enthalpy by one step (10 m). The march now takes exactly depth/Δz steps and stores each state at its own depth. | low |
 | K4 | Inflow | _Verified and changed._ GEOPHIRES used the upstream properties of Scott (2026) through v3.22.1: Darcy `ρ` and `μ` at (far-field pressure, feedzone temperature), a state denser and more mobile than any on the flow path (2.1). The package documents that this underpredicts the drawdown by 30–40 % at 8 MPa drawdown. For SHR-4 it gave 71.4 kg/s per well, more than the 64 kg/s the isenthalpic path allows at any drawdown. GEOPHIRES now defaults to the mass pseudo-pressure along the isenthalpic path, which gives 44.8 kg/s. The upstream model remains as value 3 of Coupled Wellbore Inflow Property Model. A liquid feedzone is hardly affected (SHR-6: under 0.1 % of output). _Fixed earlier, in the upstream model:_ near the overshoot the passes oscillated, and the third pass could stop far from the state they oscillate around (5.2 MPa instead of 9.0 MPa at 20 MPa, 450 °C and 37 kg/s). A first pass that overshot to `P_bh` ≤ 0 failed the state. Both cases now solve for that state directly (2.1). | high |
-| K5 | Wellbore | No acceleration term in the momentum equation; homogeneous no-slip two-phase flow; mixture-property friction factor with no two-phase multiplier. | medium |
+| K5 | Wellbore | Homogeneous no-slip two-phase flow; mixture-property friction factor with no two-phase multiplier. Slip matters mainly at low flow rates and steam qualities below about 0.2 (R4). _Fixed:_ the momentum equation had no acceleration term, which overstated the wellhead pressure of fast, expanding flow: by 0.1 % at SHR-4's wellhead, 3 % for steam at 2.3 MPa and 100 m/s, and 7 % for a flashing liquid column at 90 kg/s. GEOPHIRES now includes the term (2.2). | medium |
 | K6 | Wellbore | Heat loss has a constant `U` and a static geotherm, with no Ramey-type time dependence, although the GEOPHIRES alternative is Ramey's transient model. | medium |
 | K7 | Coupling | One flow rate per well for the whole lifetime. The wellhead pressure declines instead; an operator would choke back or re-optimize. | medium |
 | K8 | Coupling | Between solve points, power is interpolated linearly while the phase and cycle labels come from the nearest solve. Across a binary/flash or phase transition, the interpolated power blends two cycles. | low |
 | K9 | Plant | The parasitic load derates only the gross paths. Whether GEOPHIRES's correlations are net of in-plant parasitics (fans, feed pumps) is asserted in the module but not in their source. | high |
 | K10 | Plant | The wet double flash expands the steam fraction from the full wellhead pressure (3–20 MPa) with no exit-moisture limit, so exit quality falls to 0.67–0.78 at 7–20 MPa. It is costed as one double-flash plant, with no high-pressure steam turbine premium. Output is barely affected; the plant as drawn is not buildable. | medium |
 | K11 | Plant | _Fixed._ Under cycle-only, the plant was costed by the cycle of the first time step, whereas the module documentation says the path serving most of the lifetime. It is now costed by that path, as under the other policies. | low |
-| K12 | Pump | The pumped wellhead target (`P_sat(T_intake)` + margin) is independent of the self-flow floor. A well below the floor can be "pumped" with ΔP = 0 and still deliver below the floor. | low |
+| K12 | Pump | _Fixed._ The pumped wellhead target (`P_sat(T_intake)` + margin) was independent of the self-flow floor. A well below the floor could be "pumped" with ΔP = 0 and still deliver below the floor. The target is now at least the floor (2.3). This changes pumped wells with an intake below about 162 °C; SHR-6, with a 200 °C intake, is unchanged. | low |
 | K13 | Pump | The envelope (1500 m, 250 °C) represents an electric submersible pump; the pump is costed with GEOPHIRES's generic production pump correlation. | medium |
 | K14 | Fluid | Pure water: no non-condensable gas, salinity, silica scaling or corrosion. | medium |
 | K15 | Inflow | The reservoir is single-phase. Flashing between the far field and the sandface is represented only by the isenthalpic entry. | low |
@@ -782,9 +792,11 @@ review of this page in
   now: `r_e` sits inside a logarithm (`ln(500/0.1)` = 8.5 against `ln(150/0.1)` = 7.3), and how well the fractures
   connect to the well matters more. A multi-fracture inflow model for a lateral EGS producer is deferred until field
   data constrain the fraction of fractures that flow.
-- **R4 (two-phase momentum).** No acceleration term, homogeneous no-slip flow, mixture friction (K5). For self-flowing
-  superhot and flashing wells, is the error acceptable for techno-economic screening, or should drift-flux (e.g. Shi
-  et al., 2005) and the acceleration term be prioritized?
+- **R4 (two-phase momentum).** _Decided:_ the momentum equation includes the acceleration term (2.2, K5). The review
+  put it first: the density gradient it needs is already computed for the energy equation, and it ties the pressure
+  gradient to critical flow through `1 − (v/c)²`. Flow stays homogeneous, with no slip and mixture friction. The
+  review expects drift-flux (e.g. Shi et al., 2005) to matter mainly at low flow rates and steam qualities below about
+  0.2.
 - **R5 (heat loss).** Constant `U` = 2.5 W/m/K with a static geotherm (K6). Over 25–30 years, should heat loss decline
   as the formation warms, as in Ramey's model? Is 2.5 W/m/K reasonable for the casing and cement programs of deep EGS
   producers?
@@ -792,9 +804,10 @@ review of this page in
   the choked flag like a single-phase choke (K2). There is still no critical-flow closure, which would first need the
   acceleration term (R4). Is a closure needed at the flow rates and diameters of interest (e.g. 60–80 kg/s in 8.5 in
   casing)?
-- **R7 (pumping).** Are the envelope (1500 m, 250 °C intake), the NPSH margin (344.7 kPa), the self-flow floor (1 MPa)
-  and the rule "pump only when the well cannot self-flow" reasonable for geothermal electric submersible or lineshaft
-  pumps? Should pump capital cost depend on intake temperature and depth?
+- **R7 (pumping).** _Decided:_ the defaults stay, and a pumped well is delivered at the self-flow floor or above (K12).
+  The review calls 1500 m and 250 °C reasonable upper limits for electric submersible pumps: commercial units mostly
+  run at or below 200–230 °C and 1000–1500 m, and lineshaft pumps are set at about 400–600 m. Still open: should pump
+  capital cost depend on intake temperature and depth (K13)?
 - **R8 (turbine).** _Decided:_ the wet-stage equation is corrected to DiPippo Eq. 5.15 (K1), and the dry-stage losses
   are carried into the wet stage (2.4). Carrying them raises the specific work of the binary cycle's water working fluid
   at 1 MPa by 0.3–2.2 % for 200–500 °C inlets.

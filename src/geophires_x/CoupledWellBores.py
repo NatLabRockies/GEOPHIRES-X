@@ -47,12 +47,17 @@ The standard GEOPHIRES parameters are reused wherever their meaning is the same:
   always) decides whether a well that does not self-flow (does not reach the surface, or reaches it below Coupled
   Wellbore Minimum Self-Flow Wellhead Pressure) gets a downhole pump at the shallowest depth from which the column below is
   single-phase liquid with a net positive suction head margin (Coupled Wellbore Pump NPSH Margin, the same 344.7 kPa as the
-  productivity-index pump model). The pump raises the pressure so that the wellhead stream stays liquid. Coupled
+  productivity-index pump model). The pump raises the pressure so that the wellhead stream stays liquid and is
+  delivered at the minimum self-flow wellhead pressure or above. Coupled
   Wellbore Pump Maximum Depth and Maximum Intake Temperature bound the pump; Coupled Wellbore Pump Envelope says
   whether a pump outside them is modelled and flagged (flag), aborts the run (enforce) or is not installed, the
   well being left self-flowing below the minimum wellhead pressure when it reaches the surface on its own (omit).
 * Reservoir heat balance: the thermal reservoir model uses the average heat capacity of the water between the injection
   and rock temperatures at the far-field pressure, so that the rock cools by the enthalpy the well carries away.
+
+* Wellbore momentum: gravity, wall friction and, unless Coupled Wellbore Convective Acceleration is False, the
+  pressure it takes to accelerate the fluid as it expands on its way up. Scott (2026) leaves that term out; it matters
+  in flashing columns and at low wellhead pressures.
 
 The remaining inputs (casing roughness, wellbore heat-loss coefficient, integration step and the number of
 coupled-model solves) are the "Coupled Wellbore ..." parameters declared below.
@@ -80,7 +85,7 @@ superhot-wellbore is an optional dependency: the coupled-wellbore extra of the G
 In an editable installation, install it with ``pip install -e ".[coupled-wellbore]"``. To install the package on its
 own::
 
-    pip install git+https://github.com/softwareengineerprogrammer/superhot-wellbore.git@v1.2.0
+    pip install git+https://github.com/softwareengineerprogrammer/superhot-wellbore.git@v1.3.0
 
 Reference: Scott, S.W. (2026), Thermo-hydraulic drivers of superhot geothermal well performance, Geothermics, 141,
 103784. https://doi.org/10.1016/j.geothermics.2026.103784
@@ -138,7 +143,7 @@ COUPLED_WELLBORE_MODEL_LABEL = (
     f'({ProductionWellboreModel.COUPLED_WELLBORE.value})'
 )
 
-SUPERHOT_WELLBORE_RELEASE = 'v1.2.0'
+SUPERHOT_WELLBORE_RELEASE = 'v1.3.0'
 """The superhot-wellbore release tag that GEOPHIRES depends on (setup.py) and that the example outputs were made with."""
 
 SUPERHOT_WELLBORE_INSTALL_HINT = (
@@ -321,6 +326,17 @@ class CoupledWellBores(WellBores):
             'for conductive heat loss in the coupled wellbore model, in place of Ramey\'s model.',
         )
 
+        self.convective_acceleration = self.ParameterDict[self.convective_acceleration.Name] = boolParameter(
+            'Coupled Wellbore Convective Acceleration',
+            DefaultValue=True,
+            UnitType=Units.NONE,
+            ToolTipText='Include the convective acceleration term in the momentum equation of the coupled wellbore '
+            'model: the pressure it takes to accelerate fluid that expands on its way up the well. It lowers the '
+            'wellhead pressure by well under 1% for a steam-like wellhead at 10 MPa or more, and by several percent '
+            'in a flashing column or at a wellhead pressure of 2 MPa. False gives the momentum equation of Scott '
+            '(2026), with gravity and friction only.',
+        )
+
         self.integration_step = self.ParameterDict[self.integration_step.Name] = intParameter(
             'Coupled Wellbore Integration Step',
             DefaultValue=10,
@@ -408,8 +424,9 @@ class CoupledWellBores(WellBores):
                 PreferredUnits=PressureUnit.KPASCAL,
                 CurrentUnits=PressureUnit.KPASCAL,
                 ToolTipText='Wellhead pressure below which a well that reaches the surface on its own is pumped '
-                'anyway (Coupled Wellbore Pump Policy auto). Production Wellhead Pressure, when given together with '
-                'Production Flow Rate per Well, raises this floor and becomes the pumped wellhead pressure.',
+                'anyway (Coupled Wellbore Pump Policy auto). A pumped well is delivered at this pressure at least. '
+                'Production Wellhead Pressure, when given together with Production Flow Rate per Well, raises this '
+                'floor and becomes the pumped wellhead pressure.',
             )
         )
 
@@ -423,7 +440,8 @@ class CoupledWellBores(WellBores):
             CurrentUnits=PressureUnit.KPASCAL,
             ToolTipText='Margin the pressure must keep above the vapor pressure of the fluid at the production pump '
             'intake (net positive suction head and non-condensable gas allowance, 50 psi in the productivity-index '
-            'pump model); the pumped wellhead pressure keeps the same margin so the wellhead stream stays liquid.',
+            'pump model); the pumped wellhead pressure keeps the same margin so the wellhead stream stays liquid, '
+            'and is not lower than Coupled Wellbore Minimum Self-Flow Wellhead Pressure.',
         )
 
         self.coupled_feedzone_temperature = self.OutputParameterDict[self.coupled_feedzone_temperature.Name] = (
@@ -1210,6 +1228,7 @@ class CoupledWellBores(WellBores):
                 delta_z_m=float(self.integration_step.value),
                 roughness_m=float(self.casing_roughness.quantity().to('m').magnitude),
                 heat_loss_factor=float(self.heat_loss_coefficient.value),
+                convective_acceleration=bool(self.convective_acceleration.value),
             ),
             rock_temperature=self._rock_temperature_config(model, depth_m),
             operating=operating,

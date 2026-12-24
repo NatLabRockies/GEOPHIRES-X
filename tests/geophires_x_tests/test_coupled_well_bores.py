@@ -486,6 +486,39 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertAlmostEqual(flow_rate_kgs['upstream'], 71.4, delta=0.1)
 
     @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_convective_acceleration(self):
+        """
+        The momentum equation includes the convective acceleration term by default. At a prescribed flow rate it lowers
+        the wellhead pressure, by more the faster the steam and the lower its pressure, and leaves the inflow alone.
+        """
+        parameter = 'Coupled Wellbore Convective Acceleration'
+
+        def _initial(flow_rate_kgs: float, **params):
+            model = self._model(
+                {
+                    'Production Flow Rate per Well': flow_rate_kgs,
+                    'Coupled Wellbore Feedzone Transmissivity': 3000,
+                    **params,
+                    **_FAST_SOLVE,
+                },
+                without=('Production Wellhead Pressure',),
+            )
+            self.assertEqual(
+                model.wellbores.coupled_profile.request.well.convective_acceleration, params.get(parameter, True)
+            )
+            return model.wellbores.coupled_profile.initial
+
+        drop_kPa = {}
+        for flow_rate_kgs in (40.0, 90.0):
+            with_term = _initial(flow_rate_kgs)
+            without = _initial(flow_rate_kgs, **{parameter: False})
+            self.assertAlmostEqual(with_term.P_bh_MPa, without.P_bh_MPa, delta=1e-9)
+            drop_kPa[flow_rate_kgs] = (without.whp_MPa - with_term.whp_MPa) * 1000.0
+
+        # 1.3 kPa of 20.8 MPa at 40 kg/s, 91 kPa of 8.9 MPa at 90 kg/s
+        self.assertAlmostEqual(drop_kPa[40.0], 1.3, delta=0.5)
+        self.assertAlmostEqual(drop_kPa[90.0], 91.0, delta=10.0)
+
     def test_skin_factor(self):
         """
         A skin factor is added to ln(r_e / r_w). Given a transmissivity, a damaged well (positive skin) delivers less

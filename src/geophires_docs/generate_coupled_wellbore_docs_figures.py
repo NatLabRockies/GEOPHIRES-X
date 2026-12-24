@@ -794,8 +794,8 @@ def well_schematic_figure() -> Path:
             'package',
             [
                 '**3  Momentum',
-                'dP/dz = −ρ_{m} g − f ρ_{m} v^{2} / (2D)',
-                '~f: Swamee–Jain on mixture ρ_{m}, μ_{m}; no acceleration term',
+                'dP/dz = −ρ_{m} g − f ρ_{m} v^{2} / (2D) − ρ_{m} v dv/dz',
+                '~f: Swamee–Jain on mixture ρ_{m}, μ_{m}; the last term is optional',
             ],
             70,
         ),
@@ -957,12 +957,12 @@ def pump_stage_figure() -> Path:
         [
             '**Pump target WHP',
             'Production Wellhead Pressure (with a prescribed flow rate),',
-            'else P_{sat}(T_{intake}) + NPSH margin',
+            'else P_{sat}(T_{intake}) + NPSH margin, at least the floor',
         ],
         'package',
     )
     zero = svg.decision(cx, 898, 300, 76, ['WHP_{self} ≥ target?'])
-    zero_rise = svg.node(rx, 872, rw, 52, ['**ΔP = 0', '~zero-rise pump (pumped only for the floor)'], 'package')
+    zero_rise = svg.node(rx, 872, rw, 52, ['**ΔP = 0', '~zero-rise pump (policy always)'], 'package')
     solve = svg.node(
         mx,
         962,

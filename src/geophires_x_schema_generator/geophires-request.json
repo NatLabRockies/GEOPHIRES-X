@@ -1286,6 +1286,15 @@
       "minimum": 0.0,
       "maximum": 100.0
     },
+    "Coupled Wellbore Convective Acceleration": {
+      "description": "Include the convective acceleration term in the momentum equation of the coupled wellbore model: the pressure it takes to accelerate fluid that expands on its way up the well. It lowers the wellhead pressure by well under 1% for a steam-like wellhead at 10 MPa or more, and by several percent in a flashing column or at a wellhead pressure of 2 MPa. False gives the momentum equation of Scott (2026), with gravity and friction only.",
+      "type": "boolean",
+      "units": null,
+      "category": "Well Bores",
+      "default": true,
+      "minimum": null,
+      "maximum": null
+    },
     "Coupled Wellbore Integration Step": {
       "description": "Vertical step, in whole metres, of the bottom-to-surface wellbore march in the coupled production wellbore model. The well depth is rounded to a whole number of steps.",
       "type": "integer",
@@ -1375,7 +1384,7 @@
       "maximum": 400.0
     },
     "Coupled Wellbore Minimum Self-Flow Wellhead Pressure": {
-      "description": "Wellhead pressure below which a well that reaches the surface on its own is pumped anyway (Coupled Wellbore Pump Policy auto). Production Wellhead Pressure, when given together with Production Flow Rate per Well, raises this floor and becomes the pumped wellhead pressure.",
+      "description": "Wellhead pressure below which a well that reaches the surface on its own is pumped anyway (Coupled Wellbore Pump Policy auto). A pumped well is delivered at this pressure at least. Production Wellhead Pressure, when given together with Production Flow Rate per Well, raises this floor and becomes the pumped wellhead pressure.",
       "type": "number",
       "units": "kPa",
       "category": "Well Bores",
@@ -1384,7 +1393,7 @@
       "maximum": 50000.0
     },
     "Coupled Wellbore Pump NPSH Margin": {
-      "description": "Margin the pressure must keep above the vapor pressure of the fluid at the production pump intake (net positive suction head and non-condensable gas allowance, 50 psi in the productivity-index pump model); the pumped wellhead pressure keeps the same margin so the wellhead stream stays liquid.",
+      "description": "Margin the pressure must keep above the vapor pressure of the fluid at the production pump intake (net positive suction head and non-condensable gas allowance, 50 psi in the productivity-index pump model); the pumped wellhead pressure keeps the same margin so the wellhead stream stays liquid, and is not lower than Coupled Wellbore Minimum Self-Flow Wellhead Pressure.",
       "type": "number",
       "units": "kPa",
       "category": "Well Bores",
