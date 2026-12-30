@@ -1262,9 +1262,9 @@ class CoupledWellBoresTestCase(BaseTestCase):
             self._plant_on(model, power_MWe=float('nan'))
 
     @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
-    def test_cycle_only_policy_costs_the_plant_as_its_majority_lifetime_cycle(self):
-        # K11: binary at the first time step and flash after it is costed as the flash plant that serves most of the
-        # lifetime, as under the other policies, not as the first time step's binary plant.
+    def test_cycle_only_policy_costs_each_time_step_as_its_own_cycle(self):
+        # K11: binary at the first time step and flash after it. The flash plant serves most of the lifetime, and the
+        # first time step's binary plant is costed as well (K25), as under the other policies.
         model = self._plant_model('cycle-only')
         profile = _synthetic_profile(model.reserv.timevector.value, cycle='flash')
         profile.timesteps[0].cycle = 'binary'
@@ -1272,7 +1272,114 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertEqual(plant.coupled_plant_path[0], 'coupled_wellbore_binary')
         self.assertEqual(set(plant.coupled_plant_path[1:]), {'coupled_wellbore_flash'})
         self.assertEqual(plant.coupled_cost_plant_type, PlantType.SINGLE_FLASH)
+        self.assertEqual(
+            [plant_type for plant_type, _, _ in plant.coupled_cost_plants],
+            [PlantType.SINGLE_FLASH, PlantType.SUPER_CRITICAL_ORC],
+        )
         self.assertEqual(plant.coupled_power_cycle.value, 'binary, flash')
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_a_path_change_between_plant_types_costs_every_plant_type(self):
+        """
+        K25: a run gets each time step's electricity from the plant suited to it, so it pays for every plant type it
+        uses, each in full and sized on the peak output of the time steps it serves.
+        """
+        model = self._plant_model('cycle-only')
+        times = model.reserv.timevector.value
+        nprod = int(model.wellbores.nprod.value)
+        derate = 1.0 - model.surfaceplant.parasitic_load.value
+        binary_steps = len(times) // 3
+
+        def plant_cost(cycles: list[str], power_MWe: list[float]) -> tuple[SurfacePlantCoupledWellbore, float, float]:
+            profile = _synthetic_profile(times)
+            for timestep, cycle, power in zip(profile.timesteps, cycles, power_MWe):
+                timestep.cycle = cycle
+                timestep.power_MWe = power
+            plant = self._plant_on_profile(model, profile)
+            model.economics.calculate_plant_costs(model)
+            return plant, model.economics.Cplantcorrelation, model.economics.Cplant.value
+
+        # Binary at 40 MW a well for the first third of the lifetime, then flash at 32 MW a well, declining to 24 MW.
+        flash_power = list(np.linspace(32.0, 24.0, len(times) - binary_steps))
+        with self.assertLogs(level='WARNING') as logs:
+            plant, both_correlation, both_cost = plant_cost(
+                ['binary'] * binary_steps + ['flash'] * (len(times) - binary_steps),
+                [40.0] * binary_steps + flash_power,
+            )
+        self.assertEqual(plant.coupled_cost_plant_type, PlantType.SINGLE_FLASH)
+        self.assertEqual(
+            [(plant_type, round(peak_MW, 9)) for plant_type, peak_MW, _ in plant.coupled_cost_plants],
+            [
+                (PlantType.SINGLE_FLASH, round(nprod * 32.0 * derate, 9)),
+                (PlantType.SUPER_CRITICAL_ORC, round(nprod * 40.0 * derate, 9)),
+            ],
+        )
+        warning = '\n'.join(logs.output)
+        self.assertIn('every plant type it uses is costed in full', warning)
+        self.assertIn('Single-Flash', warning)
+        self.assertIn('Supercritical ORC', warning)
+
+        # Each plant on its own, for the whole lifetime at the peak it serves above.
+        _, flash_correlation, flash_cost = plant_cost(['flash'] * len(times), [32.0] * len(times))
+        _, binary_correlation, binary_cost = plant_cost(['binary'] * len(times), [40.0] * len(times))
+        self.assertEqual(len(model.surfaceplant.coupled_cost_plants), 1)
+        self.assertGreater(flash_correlation, 0.0)
+        self.assertGreater(binary_correlation, 0.0)
+        self.assertAlmostEqual(both_correlation, flash_correlation + binary_correlation, delta=1e-9)
+        self.assertAlmostEqual(both_cost, flash_cost + binary_cost, delta=1e-9)
+
+        # With a plant cost given per kW, the capacity of both plants is charged.
+        model.economics.Power_plant_cost_per_kWe.value = 2000.0
+        model.economics.Power_plant_cost_per_kWe.Provided = True
+        _, _, both_cost_per_kW = plant_cost(
+            ['binary'] * binary_steps + ['flash'] * (len(times) - binary_steps),
+            [40.0] * binary_steps + flash_power,
+        )
+        _, _, binary_cost_per_kW = plant_cost(['binary'] * len(times), [40.0] * len(times))
+        self.assertAlmostEqual(both_cost_per_kW / binary_cost_per_kW, (32.0 + 40.0) / 40.0, delta=1e-9)
+
+        # A total plant cost given by the user is the cost of both plants, and the warning says so.
+        model.economics.ccplantfixed.value = 500.0
+        model.economics.ccplantfixed.Valid = True
+        with self.assertLogs(level='WARNING') as logs:
+            _, _, given_cost = plant_cost(
+                ['binary'] * binary_steps + ['flash'] * (len(times) - binary_steps),
+                [40.0] * binary_steps + flash_power,
+            )
+        self.assertEqual(given_cost, 500.0)
+        warning = '\n'.join(logs.output)
+        self.assertIn('Surface Plant Capital Cost is given and is taken to cover all of them', warning)
+        self.assertNotIn('costed in full', warning)
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_a_path_change_within_one_plant_type_costs_one_plant(self):
+        """The double-flash correlation and the wet double flash are one double-flash plant (K25)."""
+        model = self._plant_model()
+        whp = 1.8
+        T_sat = CP.PropsSI('T', 'P', whp * 1e6, 'Q', 0, 'Water') - 273.15
+        two_phase = {
+            'wellhead_phase': 'two_phase',
+            'whp_MPa': whp,
+            'T_wellhead_C': T_sat,
+            'h_wellhead_MJkg': 1.0,
+            'wellhead_quality': 0.06,
+            'dry_steam_work_MJkg': 0.517,
+            'exergy_rate_MW': 40.0,
+        }
+        profile = _synthetic_profile(model.reserv.timevector.value, **two_phase)
+        liquid = {'wellhead_phase': 'single_phase_liquid', 'whp_MPa': 10.0, 'T_wellhead_C': 280.0}
+        for timestep in profile.timesteps[: len(profile.timesteps) // 3]:
+            for name, value in {**liquid, 'h_wellhead_MJkg': 1.24}.items():
+                setattr(timestep, name, value)
+        plant = self._plant_on_profile(model, profile)
+
+        self.assertEqual(set(plant.coupled_plant_path), {'correlation_double_flash', 'wet_double_flash'})
+        self.assertEqual(plant.coupled_plant_path_output.value, 'wet_double_flash, correlation_double_flash')
+        self.assertEqual(len(plant.coupled_cost_plants), 1)
+        plant_type, peak_MW, max_temperature_degC = plant.coupled_cost_plants[0]
+        self.assertEqual(plant_type, PlantType.DOUBLE_FLASH)
+        self.assertAlmostEqual(peak_MW, np.max(plant.ElectricityProduced.value), delta=1e-12)
+        self.assertAlmostEqual(max_temperature_degC, 280.0, delta=1e-12)
 
     def test_plant_path_cost_mapping(self):
         self.assertEqual(PLANT_PATH_COST_TYPES['correlation_orc'], PlantType.SUPER_CRITICAL_ORC)

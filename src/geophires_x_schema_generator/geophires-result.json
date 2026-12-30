@@ -660,7 +660,7 @@
         },
         "Power Cycle Path": {
           "type": "string",
-          "description": "Plant path(s) serving the plant lifetime, most frequent first: correlation_orc, correlation_double_flash, wet_double_flash, coupled_wellbore_binary or coupled_wellbore_flash",
+          "description": "Plant path(s) serving the plant lifetime, most frequent first: correlation_orc, correlation_double_flash, wet_double_flash, coupled_wellbore_binary or coupled_wellbore_flash. Paths of different plant types (ORC or binary, double flash, single flash) are separate plants, and each is costed in full",
           "units": null
         },
         "Power Cycle Parasitic Load": {},

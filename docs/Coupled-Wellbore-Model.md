@@ -651,6 +651,8 @@ Wellbore Plant Policy chooses how each time step's wellhead state is converted:
   - Superheated and vapor-like supercritical wellheads use the coupled-wellbore cycle.
 - **best-output** (3): at each time step, every admissible path for the wellhead state is evaluated, and the one with
   the most electricity is taken.
+  - A path of another plant type, taken for some of the time steps, brings the cost of that plant with it (Costing,
+    below).
   - Liquid wellheads may use either correlation. Above its ceiling the ORC correlation is valued at the ceiling: a
     plant designed for 245 °C still makes its design output from hotter brine.
   - Two-phase wellheads may also use the coupled-wellbore flash cycle.
@@ -714,12 +716,17 @@ Temperature and the initial wellhead pressure. The first-law efficiency reported
 heat. It includes the heat that the binary cycle leaves in the geofluid when its approach temperature keeps it from
 cooling the geofluid to the injection temperature (2.4).
 
-**Costing.** The plant is costed with the conventional correlation of its plant path (last column), unless Capital
-Cost for Power Plant for Electricity Generation is given.
+**Costing.** Each plant path is costed as the conventional plant of its type (last column): with that plant's cost
+correlation, or with Capital Cost for Power Plant for Electricity Generation where it is given.
 
-- Under correlation-first and best-output, the path that serves the most time steps sets the cost.
-- Under cycle-only, the cycle (binary or flash) that serves the most time steps does (K11).
-- A plant whose path changes over the lifetime is still costed as that one plant, and GEOPHIRES warns (K25).
+- A run that keeps to one plant type is costed as that plant, sized on its peak output. The double-flash correlation
+  and the wet double flash are one plant type, and so are the ORC correlation and the binary cycle.
+- A run whose path changes between plant types over the lifetime takes each time step's electricity from the plant
+  suited to it. It is charged for every plant type it uses, each in full and sized on the peak output of the time
+  steps it serves, and GEOPHIRES warns (K25).
+- That charge is an upper bound: one plant designed for both wellhead states would share equipment.
+- The rule is the same under every policy. Under cycle-only the plant types are the binary and the flash cycle (K11).
+- Surface Plant Capital Cost, where given, is the cost of every plant type the run uses.
 
 **With a conventional plant.** The coupled wellbore model can also feed a conventional GEOPHIRES plant (Power Plant
 Type 1–9). That plant then sees only the wellhead temperature, and its correlations assume liquid water. GEOPHIRES
@@ -807,7 +814,7 @@ percent; **medium** matters in some regimes; **low** is a numerical or reporting
 | K8 | Coupling | Between solve points, power is interpolated linearly while the phase and cycle labels come from the nearest solve. Across a binary/flash or phase transition, the interpolated power blends two cycles. | low |
 | K9 | Plant | The parasitic load derates only the gross paths. Whether GEOPHIRES's correlations are net of in-plant parasitics (fans, feed pumps) is asserted in the module but not in their source. | high |
 | K10 | Plant | _Fixed:_ the wet double flash expanded the steam fraction from the full wellhead pressure (3–20 MPa), so exit quality fell to 0.67–0.78 at 7–20 MPa and the plant needed a high-pressure steam turbine. The steam is now admitted at 4 MPa at most (4), which lowers the work of the steam share by up to 10 %. _Remaining:_ the exhaust quality at 4 MPa admission is 0.81, still below the 0.85 of geothermal practice, which this turbine model reaches at 1 MPa. The plant is costed as one double-flash plant, although it has a second turbine train for the steam. | medium |
-| K11 | Plant | _Fixed._ Under cycle-only, the plant was costed by the cycle of the first time step, whereas the module documentation says the path serving most of the lifetime. It is now costed by that path, as under the other policies. | low |
+| K11 | Plant | _Fixed._ Under cycle-only, the plant was costed by the cycle of the first time step, whereas the module documentation says the path serving most of the lifetime. It was then costed by that path, as under the other policies, and every cycle used is now costed (K25). | low |
 | K12 | Pump | _Fixed._ The pumped wellhead target (`P_sat(T_intake)` + margin) was independent of the self-flow floor. A well below the floor could be "pumped" with ΔP = 0 and still deliver below the floor. The target is now at least the floor (2.3), whether it comes from the vapor pressure or from Production Wellhead Pressure. This changes pumped wells with an intake below about 162 °C, and runs that give a Production Wellhead Pressure below the floor, which now warn. SHR-6, with a 200 °C intake, is unchanged. | low |
 | K13 | Pump | The envelope (1500 m, 250 °C) represents an electric submersible pump; the pump is costed with GEOPHIRES's generic production pump correlation. | medium |
 | K14 | Fluid | Pure water: no non-condensable gas, salinity, silica scaling or corrosion. | medium |
@@ -821,7 +828,7 @@ percent; **medium** matters in some regimes; **low** is a numerical or reporting
 | K22 | Coupling | _Fixed with Reservoir Model 10 (Gringarten with Variable Heat Capacity)._ The Multiple Parallel Fractures model (Gringarten) assumes a constant water heat capacity. The real one rises steeply near the pseudo-critical temperature, so the produced water starts to cool earlier, and cools more gradually, than that model predicts. For a 400 °C well at 3.7 km (31 MPa) in the CATF SHR analysis, the numerical model gives a first 1 °C of cooling after about 3 years instead of 11. At 300 °C and below the difference is small. The models with a constant heat capacity (1, 2 and 3) remain available, with a warning where they do not apply. | high |
 | K23 | Plant | _Fixed._ A time step interpolated between a supercritical and a two-phase solve has no steam quality, and the wet double flash took it as all steam. Its output could spike to nearly twice the correct value for a few time steps, and a wellfield sized on peak output then came out too small. The quality now comes from the time step's own pressure and enthalpy. | medium |
 | K24 | Power cycle | _Verified and fixed._ The binary cycle set its working-fluid flow from the energy balance and checked the approach temperature at the hot end only. Dense and supercritical geofluid then ended up colder than the working fluid inside the exchanger: at SHR-5's wellhead by 16 K where the working fluid starts to boil. The flow is now limited to keep the 5 K approach everywhere (2.4). That lowers SHR-5's gross output by 4.7 %, from 36.1 to 34.4 MW per well. A superheated wellhead below 1 MPa condenses below the working fluid's boiling temperature, so only its superheat can evaporate working fluid: 30 kg/s at 0.8 MPa and 230 °C now give 0.9 MW, where the cycle reported 17.4 MW. | medium |
-| K25 | Plant | The plant is costed once: the conventional plant of the path that serves the most time steps, sized on the peak output (4). When the wellhead changes phase over the lifetime, the path changes with it. Each time step then gets the electricity of the plant suited to it, but the second plant is not costed, and a plant that runs on both carries no premium. GEOPHIRES logs a warning. This costs nothing between the double-flash correlation and the wet double flash, which are costed as the same plant. It is optimistic between the binary cycle and a flash path, which are different plants. No example changes path. | medium |
+| K25 | Plant | _Fixed._ The plant was costed once, as the conventional plant of the path that serves the most time steps. A run whose wellhead changed phase over the lifetime changed plant path with it, took each time step's electricity from the plant suited to it, and paid for one plant. Every plant type a run uses is now costed in full, sized on the peak output of the time steps it serves (4). A change between the double-flash correlation and the wet double flash adds no cost, because they are one plant type. No example changes plant type. _Not done:_ a plant chosen once for the lifetime, with the other time steps at its off-design output. | medium |
 
 ## 8 Questions for reviewers
 

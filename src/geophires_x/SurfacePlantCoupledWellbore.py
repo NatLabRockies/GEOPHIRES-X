@@ -46,11 +46,14 @@ the two pressures: 1 MPa is a conservative choice for a wellhead at 10 to 20 MPa
 than that and the heat left in it is not converted. Heat extraction is enthalpy based, as the wellhead stream is
 generally not liquid.
 
-Requires Production Wellbore Model 2 (Coupled Wellbore) and supports the electricity end-use only. The plant
-is costed with the conventional correlation of the plant path that serves most of the plant lifetime (supercritical
-ORC for the ORC correlation and the coupled-wellbore binary cycle, double flash for the double-flash correlation and
-the wet double flash, single flash for the coupled-wellbore flash cycle), unless Capital Cost for Power Plant for
-Electricity Generation is given.
+Requires Production Wellbore Model 2 (Coupled Wellbore) and supports the electricity end-use only. Each plant path
+is costed as the conventional plant of its type (supercritical ORC for the ORC correlation and the coupled-wellbore
+binary cycle, double flash for the double-flash correlation and the wet double flash, single flash for the
+coupled-wellbore flash cycle): with that plant's cost correlation, or with Capital Cost for Power Plant for
+Electricity Generation where it is given. A run whose path changes between plant types over the plant lifetime takes
+each time step's electricity from the plant suited to it, so it is charged for every plant type it uses, each in full
+and sized on the peak output of the time steps it serves. That is an upper bound, since one plant designed for both
+wellhead states would share equipment. Surface Plant Capital Cost, where given, is the cost of all of them.
 """
 
 from __future__ import annotations
@@ -116,7 +119,12 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
         self.MyPath = Path(__file__).resolve()
 
         self.coupled_cost_plant_type: PlantType = PlantType.SUPER_CRITICAL_ORC
-        """Conventional plant type the coupled wellbore plant is costed as (Economics), available after Calculate()"""
+        """Conventional plant type that serves most of the plant lifetime, available after Calculate()"""
+        self.coupled_cost_plants: list[tuple[PlantType, float, float]] = []
+        """
+        Every conventional plant type the run is costed as (Economics), most used first, each with the peak output
+        [MW] and the highest wellhead temperature [degC] of the time steps it serves. Available after Calculate().
+        """
         self.coupled_plant_path: list = []
         """Plant path serving each time step (see PLANT_PATH_COST_TYPES), available after Calculate()"""
 
@@ -207,7 +215,9 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
                 value='',
                 UnitType=Units.NONE,
                 ToolTipText='Plant path(s) serving the plant lifetime, most frequent first: correlation_orc, '
-                'correlation_double_flash, wet_double_flash, coupled_wellbore_binary or coupled_wellbore_flash',
+                'correlation_double_flash, wet_double_flash, coupled_wellbore_binary or coupled_wellbore_flash. '
+                'Paths of different plant types (ORC or binary, double flash, single flash) are separate plants, and '
+                'each is costed in full',
             )
         )
 
@@ -279,12 +289,34 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
         path_counts = Counter(self.coupled_plant_path)
         paths_by_frequency = [path for path, _ in path_counts.most_common()]
         self.coupled_plant_path_output.value = ', '.join(paths_by_frequency)
-        self.coupled_cost_plant_type = PLANT_PATH_COST_TYPES[paths_by_frequency[0]]
+
+        self.coupled_cost_plants = self._cost_plants()
+        self.coupled_cost_plant_type = self.coupled_cost_plants[0][0]
         if len(paths_by_frequency) > 1:
-            model.logger.warning(
-                f'The coupled wellbore plant path changes between {" and ".join(paths_by_frequency)} over the plant lifetime '
-                f'as the wellhead state changes; the plant is costed as a {self.coupled_cost_plant_type.value} plant.'
+            path_change = (
+                f'The coupled wellbore plant path changes between {" and ".join(paths_by_frequency)} over the plant '
+                'lifetime as the wellhead state changes'
             )
+            if len(self.coupled_cost_plants) > 1:
+                plants = ', '.join(
+                    f'{plant_type.value} ({peak_MW:.1f} MW)' for plant_type, peak_MW, _ in self.coupled_cost_plants
+                )
+                given_plant_cost = getattr(getattr(model, 'economics', None), 'ccplantfixed', None)
+                if given_plant_cost is not None and given_plant_cost.Valid:
+                    model.logger.warning(
+                        f'{path_change}, and it uses more than one plant type: {plants}. {given_plant_cost.Name} is '
+                        'given and is taken to cover all of them.'
+                    )
+                else:
+                    model.logger.warning(
+                        f'{path_change}; every plant type it uses is costed in full, sized on the peak output of the '
+                        f'time steps it serves: {plants}. One plant designed for both wellhead states would cost less '
+                        'than that.'
+                    )
+            else:
+                model.logger.warning(
+                    f'{path_change}; both are costed as one {self.coupled_cost_plant_type.value} plant.'
+                )
 
         # Heat extracted from an enthalpy balance between the wellhead stream and the injected liquid.
         h_injection_kJ_per_kg = enthalpy_water_kJ_per_kg(
@@ -327,9 +359,27 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
             f'power cycle {self.coupled_power_cycle.value}; {self.ElectricityProduced.value[0]:.2f} MW initial plant output '
             f'after a parasitic load of {self.parasitic_load.value * 100:.0f}% on gross cycle power; utilization '
             f'efficiency {self.coupled_utilization_efficiency.value[0] * 100:.1f}%; costed as '
-            f'{self.coupled_cost_plant_type.value}'
+            f'{" + ".join(plant_type.value for plant_type, _, _ in self.coupled_cost_plants)}'
         )
         model.logger.info(f'Complete {str(__class__)}: {sys._getframe().f_code.co_name}')
+
+    def _cost_plants(self) -> list[tuple[PlantType, float, float]]:
+        """
+        The conventional plant types the plant paths are costed as, most used first, each with the peak output [MW] and
+        the highest wellhead temperature [degC] of the time steps it serves. Paths of one plant type are one plant.
+        """
+        cost_types = [PLANT_PATH_COST_TYPES[path] for path in self.coupled_plant_path]
+        electricity_MW = np.asarray(self.ElectricityProduced.value, dtype=float)
+        temperature_degC = np.asarray(self.TenteringPP.value, dtype=float)
+
+        # PlantType is not hashable: count its members by name.
+        plants = []
+        for name, _ in Counter(cost_type.name for cost_type in cost_types).most_common():
+            served = np.array([cost_type.name == name for cost_type in cost_types])
+            plants.append(
+                (PlantType[name], float(np.max(electricity_MW[served])), float(np.max(temperature_degC[served])))
+            )
+        return plants
 
     def _calculate_coupled_wellbore_cycle_policy(
         self, model: Model, profile, nprod: int, flow_rate_kgs: float, derate: float
@@ -345,8 +395,8 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
                 'reservoir state, the operating point and the superhot-wellbore log notes.'
             )
 
-        # Each time step's own binary or flash cycle, so that, as under the other policies, the plant is costed as the
-        # cycle that serves most of the plant lifetime (calculate() warns when the cycle changes).
+        # Each time step's own binary or flash cycle, so that, as under the other policies, every cycle the plant
+        # lifetime uses is costed (Calculate() warns when the cycle changes).
         first_cycle = profile.timesteps[0].cycle
         self.coupled_plant_path = [
             f'{COUPLED_WELLBORE_PATH_PREFIX}{ts.cycle or first_cycle}' for ts in profile.timesteps

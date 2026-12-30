@@ -3502,159 +3502,172 @@ class Economics:
                 PlantType.SUPER_CRITICAL_ORC
             ]
 
-            cost_plant_type = model.surfaceplant.plant_type.value
-            if cost_plant_type == PlantType.COUPLED_WELLBORE:
-                # The coupled wellbore plant is costed as the conventional plant closest to the plant path serving most of
-                # the plant lifetime (SurfacePlantCoupledWellbore.coupled_cost_plant_type).
-                cost_plant_type = model.surfaceplant.coupled_cost_plant_type
+            # The plants to cost: each one's type, the electricity it produces [MW] and its inlet temperature [degC]. There
+            # is one, of the plant type, except for the coupled wellbore plant. That one is costed as the conventional
+            # plant closest to its plant path, and a run whose path changes between plant types over the plant lifetime
+            # is charged for every plant type it uses, each in full and sized on the peak output of the time steps it
+            # serves (SurfacePlantCoupledWellbore.coupled_cost_plants).
+            cost_plants = [(
+                model.surfaceplant.plant_type.value,
+                model.surfaceplant.ElectricityProduced.value,
+                model.surfaceplant.TenteringPP.value,
+            )]
+            if model.surfaceplant.plant_type.value == PlantType.COUPLED_WELLBORE:
+                cost_plants = [
+                    (plant_type, [peak_electricity_MW], [max_temperature_degC])
+                    for plant_type, peak_electricity_MW, max_temperature_degC
+                    in model.surfaceplant.coupled_cost_plants
+                ]
 
-            if cost_plant_type == PlantType.SUB_CRITICAL_ORC:
-                MaxProducedTemperature = np.max(model.surfaceplant.TenteringPP.value)
-                if MaxProducedTemperature < 150.:
-                    C3 = -1.458333E-3
-                    C2 = 7.6875E-1
-                    C1 = -1.347917E2
-                    C0 = 1.0075E4
-                    CCAPP1 = C3 * MaxProducedTemperature ** 3 + C2 * MaxProducedTemperature ** 2 + C1 * MaxProducedTemperature + C0
-                else:
-                    CCAPP1 = 2231 - 2 * (MaxProducedTemperature - 150.)
-                x = np.max(model.surfaceplant.ElectricityProduced.value)
-                y = np.max(model.surfaceplant.ElectricityProduced.value)
-                if y == 0.0:
-                    y = 15.0
-                z = math.pow(y / 15., -0.06)
-                self.Cplantcorrelation = CCAPP1 * z * x * 1000. / 1E6
+            self.Cplantcorrelation = 0.0
+            for cost_plant_type, plant_electricity_MW, plant_temperature_degC in cost_plants:
+                if cost_plant_type == PlantType.SUB_CRITICAL_ORC:
+                    MaxProducedTemperature = np.max(plant_temperature_degC)
+                    if MaxProducedTemperature < 150.:
+                        C3 = -1.458333E-3
+                        C2 = 7.6875E-1
+                        C1 = -1.347917E2
+                        C0 = 1.0075E4
+                        CCAPP1 = C3 * MaxProducedTemperature ** 3 + C2 * MaxProducedTemperature ** 2 + C1 * MaxProducedTemperature + C0
+                    else:
+                        CCAPP1 = 2231 - 2 * (MaxProducedTemperature - 150.)
+                    x = np.max(plant_electricity_MW)
+                    y = np.max(plant_electricity_MW)
+                    if y == 0.0:
+                        y = 15.0
+                    z = math.pow(y / 15., -0.06)
+                    self.Cplantcorrelation += CCAPP1 * z * x * 1000. / 1E6
 
-                if do_check_temperature_for_ORC:
-                    _check_temperature_for_ORC(MaxProducedTemperature)
+                    if do_check_temperature_for_ORC:
+                        _check_temperature_for_ORC(MaxProducedTemperature)
 
-            elif cost_plant_type == PlantType.SUPER_CRITICAL_ORC:
-                MaxProducedTemperature = np.max(model.surfaceplant.TenteringPP.value)
-                if MaxProducedTemperature < 150.:
-                    C3 = -1.458333E-3
-                    C2 = 7.6875E-1
-                    C1 = -1.347917E2
-                    C0 = 1.0075E4
-                    CCAPP1 = C3 * MaxProducedTemperature ** 3 + C2 * MaxProducedTemperature ** 2 + C1 * MaxProducedTemperature + C0
-                else:
-                    CCAPP1 = 2231 - 2 * (MaxProducedTemperature - 150.)
+                elif cost_plant_type == PlantType.SUPER_CRITICAL_ORC:
+                    MaxProducedTemperature = np.max(plant_temperature_degC)
+                    if MaxProducedTemperature < 150.:
+                        C3 = -1.458333E-3
+                        C2 = 7.6875E-1
+                        C1 = -1.347917E2
+                        C0 = 1.0075E4
+                        CCAPP1 = C3 * MaxProducedTemperature ** 3 + C2 * MaxProducedTemperature ** 2 + C1 * MaxProducedTemperature + C0
+                    else:
+                        CCAPP1 = 2231 - 2 * (MaxProducedTemperature - 150.)
 
-                # factor 1.1 to make supercritical 10% more expansive than subcritical
-                self.Cplantcorrelation = 1.1 * CCAPP1 * math.pow(
-                    np.max(model.surfaceplant.ElectricityProduced.value) / 15., -0.06) * np.max(
-                    model.surfaceplant.ElectricityProduced.value) * 1000. / 1E6
+                    # factor 1.1 to make supercritical 10% more expansive than subcritical
+                    self.Cplantcorrelation += 1.1 * CCAPP1 * math.pow(
+                        np.max(plant_electricity_MW) / 15., -0.06) * np.max(
+                        plant_electricity_MW) * 1000. / 1E6
 
-                if do_check_temperature_for_ORC:
-                    _check_temperature_for_ORC(MaxProducedTemperature)
+                    if do_check_temperature_for_ORC:
+                        _check_temperature_for_ORC(MaxProducedTemperature)
 
-            elif cost_plant_type == PlantType.SINGLE_FLASH:
-                if np.max(model.surfaceplant.ElectricityProduced.value) < 10.:
-                    C2 = 4.8472E-2
-                    C1 = -35.2186
-                    C0 = 8.4474E3
-                    D2 = 4.0604E-2
-                    D1 = -29.3817
-                    D0 = 6.9911E3
-                    PLL = 5.
-                    PRL = 10.
-                elif np.max(model.surfaceplant.ElectricityProduced.value) < 25.:
-                    C2 = 4.0604E-2
-                    C1 = -29.3817
-                    C0 = 6.9911E3
-                    D2 = 3.2773E-2
-                    D1 = -23.5519
-                    D0 = 5.5263E3
-                    PLL = 10.
-                    PRL = 25.
-                elif np.max(model.surfaceplant.ElectricityProduced.value) < 50.:
-                    C2 = 3.2773E-2
-                    C1 = -23.5519
-                    C0 = 5.5263E3
-                    D2 = 3.4716E-2
-                    D1 = -23.8139
-                    D0 = 5.1787E3
-                    PLL = 25.
-                    PRL = 50.
-                elif np.max(model.surfaceplant.ElectricityProduced.value) < 75.:
-                    C2 = 3.4716E-2
-                    C1 = -23.8139
-                    C0 = 5.1787E3
-                    D2 = 3.5271E-2
-                    D1 = -24.3962
-                    D0 = 5.1972E3
-                    PLL = 50.
-                    PRL = 75.
-                else:
-                    C2 = 3.5271E-2
-                    C1 = -24.3962
-                    C0 = 5.1972E3
-                    D2 = 3.3908E-2
-                    D1 = -23.4890
-                    D0 = 5.0238E3
-                    PLL = 75.
-                    PRL = 100.
-                maxProdTemp = np.max(model.surfaceplant.TenteringPP.value)
-                CCAPPLL = C2 * maxProdTemp ** 2 + C1 * maxProdTemp + C0
-                CCAPPRL = D2 * maxProdTemp ** 2 + D1 * maxProdTemp + D0
-                b = math.log(CCAPPRL / CCAPPLL) / math.log(PRL / PLL)
-                a = CCAPPRL / PRL ** b
-                # factor 0.75 to make double flash 25% more expansive than single flash
-                self.Cplantcorrelation = (0.8 * a * math.pow(np.max(model.surfaceplant.ElectricityProduced.value), b) *
-                                          np.max(model.surfaceplant.ElectricityProduced.value) * 1000. / 1E6)
+                elif cost_plant_type == PlantType.SINGLE_FLASH:
+                    if np.max(plant_electricity_MW) < 10.:
+                        C2 = 4.8472E-2
+                        C1 = -35.2186
+                        C0 = 8.4474E3
+                        D2 = 4.0604E-2
+                        D1 = -29.3817
+                        D0 = 6.9911E3
+                        PLL = 5.
+                        PRL = 10.
+                    elif np.max(plant_electricity_MW) < 25.:
+                        C2 = 4.0604E-2
+                        C1 = -29.3817
+                        C0 = 6.9911E3
+                        D2 = 3.2773E-2
+                        D1 = -23.5519
+                        D0 = 5.5263E3
+                        PLL = 10.
+                        PRL = 25.
+                    elif np.max(plant_electricity_MW) < 50.:
+                        C2 = 3.2773E-2
+                        C1 = -23.5519
+                        C0 = 5.5263E3
+                        D2 = 3.4716E-2
+                        D1 = -23.8139
+                        D0 = 5.1787E3
+                        PLL = 25.
+                        PRL = 50.
+                    elif np.max(plant_electricity_MW) < 75.:
+                        C2 = 3.4716E-2
+                        C1 = -23.8139
+                        C0 = 5.1787E3
+                        D2 = 3.5271E-2
+                        D1 = -24.3962
+                        D0 = 5.1972E3
+                        PLL = 50.
+                        PRL = 75.
+                    else:
+                        C2 = 3.5271E-2
+                        C1 = -24.3962
+                        C0 = 5.1972E3
+                        D2 = 3.3908E-2
+                        D1 = -23.4890
+                        D0 = 5.0238E3
+                        PLL = 75.
+                        PRL = 100.
+                    maxProdTemp = np.max(plant_temperature_degC)
+                    CCAPPLL = C2 * maxProdTemp ** 2 + C1 * maxProdTemp + C0
+                    CCAPPRL = D2 * maxProdTemp ** 2 + D1 * maxProdTemp + D0
+                    b = math.log(CCAPPRL / CCAPPLL) / math.log(PRL / PLL)
+                    a = CCAPPRL / PRL ** b
+                    # factor 0.75 to make double flash 25% more expansive than single flash
+                    self.Cplantcorrelation += (0.8 * a * math.pow(np.max(plant_electricity_MW), b) *
+                                              np.max(plant_electricity_MW) * 1000. / 1E6)
 
-            elif cost_plant_type == PlantType.DOUBLE_FLASH:
-                if np.max(model.surfaceplant.ElectricityProduced.value) < 10.:
-                    C2 = 4.8472E-2
-                    C1 = -35.2186
-                    C0 = 8.4474E3
-                    D2 = 4.0604E-2
-                    D1 = -29.3817
-                    D0 = 6.9911E3
-                    PLL = 5.
-                    PRL = 10.
-                elif np.max(model.surfaceplant.ElectricityProduced.value) < 25.:
-                    C2 = 4.0604E-2
-                    C1 = -29.3817
-                    C0 = 6.9911E3
-                    D2 = 3.2773E-2
-                    D1 = -23.5519
-                    D0 = 5.5263E3
-                    PLL = 10.
-                    PRL = 25.
-                elif np.max(model.surfaceplant.ElectricityProduced.value) < 50.:
-                    C2 = 3.2773E-2
-                    C1 = -23.5519
-                    C0 = 5.5263E3
-                    D2 = 3.4716E-2
-                    D1 = -23.8139
-                    D0 = 5.1787E3
-                    PLL = 25.
-                    PRL = 50.
-                elif np.max(model.surfaceplant.ElectricityProduced.value) < 75.:
-                    C2 = 3.4716E-2
-                    C1 = -23.8139
-                    C0 = 5.1787E3
-                    D2 = 3.5271E-2
-                    D1 = -24.3962
-                    D0 = 5.1972E3
-                    PLL = 50.
-                    PRL = 75.
-                else:
-                    C2 = 3.5271E-2
-                    C1 = -24.3962
-                    C0 = 5.1972E3
-                    D2 = 3.3908E-2
-                    D1 = -23.4890
-                    D0 = 5.0238E3
-                    PLL = 75.
-                    PRL = 100.
-                maxProdTemp = np.max(model.surfaceplant.TenteringPP.value)
-                CCAPPLL = C2 * maxProdTemp ** 2 + C1 * maxProdTemp + C0
-                CCAPPRL = D2 * maxProdTemp ** 2 + D1 * maxProdTemp + D0
-                b = math.log(CCAPPRL / CCAPPLL) / math.log(PRL / PLL)
-                a = CCAPPRL / PRL ** b
-                self.Cplantcorrelation = (a * math.pow(np.max(model.surfaceplant.ElectricityProduced.value), b) *
-                                          np.max(model.surfaceplant.ElectricityProduced.value) * 1000. / 1E6)
+                elif cost_plant_type == PlantType.DOUBLE_FLASH:
+                    if np.max(plant_electricity_MW) < 10.:
+                        C2 = 4.8472E-2
+                        C1 = -35.2186
+                        C0 = 8.4474E3
+                        D2 = 4.0604E-2
+                        D1 = -29.3817
+                        D0 = 6.9911E3
+                        PLL = 5.
+                        PRL = 10.
+                    elif np.max(plant_electricity_MW) < 25.:
+                        C2 = 4.0604E-2
+                        C1 = -29.3817
+                        C0 = 6.9911E3
+                        D2 = 3.2773E-2
+                        D1 = -23.5519
+                        D0 = 5.5263E3
+                        PLL = 10.
+                        PRL = 25.
+                    elif np.max(plant_electricity_MW) < 50.:
+                        C2 = 3.2773E-2
+                        C1 = -23.5519
+                        C0 = 5.5263E3
+                        D2 = 3.4716E-2
+                        D1 = -23.8139
+                        D0 = 5.1787E3
+                        PLL = 25.
+                        PRL = 50.
+                    elif np.max(plant_electricity_MW) < 75.:
+                        C2 = 3.4716E-2
+                        C1 = -23.8139
+                        C0 = 5.1787E3
+                        D2 = 3.5271E-2
+                        D1 = -24.3962
+                        D0 = 5.1972E3
+                        PLL = 50.
+                        PRL = 75.
+                    else:
+                        C2 = 3.5271E-2
+                        C1 = -24.3962
+                        C0 = 5.1972E3
+                        D2 = 3.3908E-2
+                        D1 = -23.4890
+                        D0 = 5.0238E3
+                        PLL = 75.
+                        PRL = 100.
+                    maxProdTemp = np.max(plant_temperature_degC)
+                    CCAPPLL = C2 * maxProdTemp ** 2 + C1 * maxProdTemp + C0
+                    CCAPPRL = D2 * maxProdTemp ** 2 + D1 * maxProdTemp + D0
+                    b = math.log(CCAPPRL / CCAPPLL) / math.log(PRL / PLL)
+                    a = CCAPPRL / PRL ** b
+                    self.Cplantcorrelation += (a * math.pow(np.max(plant_electricity_MW), b) *
+                                              np.max(plant_electricity_MW) * 1000. / 1E6)
 
             if self.ccplantfixed.Valid:
                 self.Cplant.value = self.ccplantfixed.value  # TODO unit conversion
@@ -3681,8 +3694,13 @@ class Economics:
                     (1.0 - self.CAPEX_heat_electricity_plant_ratio.quantity('dimensionless').magnitude)
             else:
                 if self.Power_plant_cost_per_kWe.Provided:
-                    nameplate_capacity_kW = np.max(model.surfaceplant.ElectricityProduced.quantity().to('kW'))
-                    direct_plant_cost_MUSD = (nameplate_capacity_kW.magnitude *
+                    nameplate_capacity_kW = np.max(model.surfaceplant.ElectricityProduced.quantity().to('kW')).magnitude
+                    if len(cost_plants) > 1:
+                        # A coupled wellbore plant that uses more than one plant type: the capacity of every one.
+                        nameplate_capacity_kW = 1000. * sum(
+                            np.max(plant_electricity_MW) for _, plant_electricity_MW, _ in cost_plants
+                        )
+                    direct_plant_cost_MUSD = (nameplate_capacity_kW *
                                               model.economics.Power_plant_cost_per_kWe
                                               .quantity().to('MUSD / kW').magnitude)
                 else:
