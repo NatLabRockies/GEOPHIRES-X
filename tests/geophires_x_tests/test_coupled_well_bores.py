@@ -1300,8 +1300,10 @@ class CoupledWellBoresTestCase(BaseTestCase):
             return plant, model.economics.Cplantcorrelation, model.economics.Cplant.value
 
         # Binary at 40 MW a well for the first third of the lifetime, then flash at 32 MW a well, declining to 24 MW.
+        # The warning is read from the model's logger itself: before Python 3.9 that logger, getLogger('root'), is not
+        # the root logger, and the logging configuration of a model built earlier in the test run disables it.
         flash_power = list(np.linspace(32.0, 24.0, len(times) - binary_steps))
-        with self.assertLogs(level='WARNING') as logs:
+        with patch.object(model.logger, 'warning') as warned:
             plant, both_correlation, both_cost = plant_cost(
                 ['binary'] * binary_steps + ['flash'] * (len(times) - binary_steps),
                 [40.0] * binary_steps + flash_power,
@@ -1314,7 +1316,7 @@ class CoupledWellBoresTestCase(BaseTestCase):
                 (PlantType.SUPER_CRITICAL_ORC, round(nprod * 40.0 * derate, 9)),
             ],
         )
-        warning = '\n'.join(logs.output)
+        warning = '\n'.join(str(call.args[0]) for call in warned.call_args_list)
         self.assertIn('every plant type it uses is costed in full', warning)
         self.assertIn('Single-Flash', warning)
         self.assertIn('Supercritical ORC', warning)
@@ -1341,13 +1343,13 @@ class CoupledWellBoresTestCase(BaseTestCase):
         # A total plant cost given by the user is the cost of both plants, and the warning says so.
         model.economics.ccplantfixed.value = 500.0
         model.economics.ccplantfixed.Valid = True
-        with self.assertLogs(level='WARNING') as logs:
+        with patch.object(model.logger, 'warning') as warned:
             _, _, given_cost = plant_cost(
                 ['binary'] * binary_steps + ['flash'] * (len(times) - binary_steps),
                 [40.0] * binary_steps + flash_power,
             )
         self.assertEqual(given_cost, 500.0)
-        warning = '\n'.join(logs.output)
+        warning = '\n'.join(str(call.args[0]) for call in warned.call_args_list)
         self.assertIn('Surface Plant Capital Cost is given and is taken to cover all of them', warning)
         self.assertNotIn('costed in full', warning)
 
