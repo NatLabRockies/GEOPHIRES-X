@@ -1,0 +1,128 @@
+# Example: Superhot Rock (SHR) 4: Superhot EGS Project with Self-Flowing Wells (Production Wellbore Model 2)
+#
+# A 100 MWe-class superhot EGS project structured like Fervo_Project_Cape-6 (Cape Station Phase I): the same SAM
+# Single Owner PPA economics and fracture parameterization, but with the reservoir at
+# superhot conditions (450 deg.C, 30 MPa at 3.5 km), self-flowing production wells and a surface power cycle run on
+# the enthalpy and pressure of the wellhead stream, both modeled with the superhot-wellbore package:
+#   Scott, S.W. (2026), Thermo-hydraulic drivers of superhot geothermal well performance, Geothermics, 141, 103784,
+#   https://doi.org/10.1016/j.geothermics.2026.103784
+# The fracture model supplies the thermal decline of the reservoir; the coupled wellbore model
+# supplies the radial Darcy inflow, the isenthalpic expansion into the well and the bottom-to-surface thermohydraulic
+# wellbore simulation (friction, gravity, kinetic energy, conductive heat loss), and hence the wellhead pressure,
+# temperature and enthalpy; the Coupled Wellbore Power Cycle plant (Power Plant Type 10) converts that wellhead stream to
+# electricity with a single-flash or binary cycle. The initial flow rate that delivers the target wellhead pressure of
+# 10 MPa is solved for,
+# the reservoir decline is computed at that flow rate, and the flow rate is then held constant while the wellhead
+# conditions respond to the reservoir decline, since GEOPHIRES carries one flow rate per well.
+#
+# Requires the coupled-wellbore extra of the GEOPHIRES installation: see Coupled Wellbore Model (beta) in INSTALL.rst.
+
+# *** ECONOMIC/FINANCIAL PARAMETERS ***
+# *************************************
+# Modeled on Fervo_Project_Cape-6; see that example for the sources of these values.
+Economic Model, 5, -- SAM Single Owner PPA
+Inflation Rate, .027
+
+Starting Electricity Sale Price, 0.095
+Electricity Escalation Rate Per Year, 0.00057
+Ending Electricity Sale Price, 1
+Electricity Escalation Start Year, 1
+
+Fraction of Investment in Bonds, .7
+Discount Rate, 0.12
+Inflated Bond Interest Rate, .07
+Inflated Bond Interest Rate During Construction, 0.105
+Bond Financing Start Year, -1
+
+Construction Years, 3
+Construction CAPEX Schedule, 0.075,0.525,0.4
+
+Investment Tax Credit Rate, 0.3
+Combined Income Tax Rate, .2555
+Property Tax Rate, 0.0022
+
+Exploration Capital Cost, 30
+
+Well Drilling Cost Correlation, 3, -- 2025 NREL Geothermal Drilling Cost Curve Update (Akindipe and Witter, 2025).
+Well Drilling and Completion Capital Cost Adjustment Factor, 1.5, -- Placeholder premium over Fervo_Project_Cape-6 (0.9) for superhot casing, cementing and tool requirements.
+
+Reservoir Stimulation Capital Cost per Injection Well, 4
+Reservoir Stimulation Capital Cost per Production Well, 4
+
+Field Gathering System Capital Cost Adjustment Factor, 0.54
+
+Royalty Rate, 0.0175
+Royalty Rate Escalation Start Year, 11
+Royalty Rate Escalation, 0.0175
+Royalty Rate Maximum, 0.035
+
+
+# *** SURFACE & SUBSURFACE TECHNICAL PARAMETERS ***
+# *************************************************
+End-Use Option, 1, -- Electricity
+Power Plant Type, 10, -- Coupled Wellbore Power Cycle: electricity from the enthalpy and pressure of the wellhead stream with the superhot-wellbore package's binary/flash power cycle. The ORC and flash plant correlations assume liquid water and understate the energy of a superhot wellhead stream.
+Coupled Wellbore Plant Policy, 1, -- cycle-only: that power cycle at every time step. Under the default policy, correlation-first, this wellhead would be served by a wet double flash instead.
+Plant Lifetime, 30
+
+Surface Temperature, 10
+
+Number of Segments, 1
+Gradient 1, 125.714, -- 450 deg.C at the 3.5 km feedzone depth with a 10 deg.C surface
+
+Reservoir Depth, 3.5, -- [km] Feedzone depth; the reference depth of the 30 MPa reservoir in Scott (2026).
+
+Reservoir Density, 2700
+Reservoir Heat Capacity, 1000
+Reservoir Thermal Conductivity, 3.0
+Reservoir Porosity, 0.01
+
+Reservoir Model, 10, -- Multiple Parallel Fractures (Gringarten with Variable Heat Capacity): the same fractures as Reservoir Model 1 (Gringarten, used in Fervo_Project_Cape-6), with the heat capacity of water at each temperature. At 30 MPa it peaks near 400 deg.C, which a constant heat capacity cannot represent.
+Reservoir Volume Option, 1, -- FRAC_NUM_SEP: Reservoir volume calculated with fracture separation and number of fractures as input
+
+# Fracture parameterization as in Fervo_Project_Cape-6. It defines the thermal decline and, through the
+# reservoir volume per production well and the fracture height, the drainage cylinder of the Darcy inflow model.
+Number of Fractures per Stimulated Well, 150
+Fracture Separation, 9.8255
+Fracture Shape, 4
+Fracture Width, 305
+Fracture Height, 100
+
+Reservoir Hydrostatic Pressure, 30000, -- [kPa] Far-field reservoir pressure: the reference 30 MPa reservoir in Scott (2026). Overpressure Percentage and Overpressure Depletion Rate would make it decline.
+Productivity Index, 0.35, -- [kg/s/bar] Equivalent to the Scott (2026) reference transmissivity of ~1000 md*m at 450 deg.C and 30 MPa. It is the productivity of the well at a small drawdown. The fluid expands on its way to the well, so the solved well delivers less per bar at its full drawdown (see Coupled Wellbore Inflow Property Model).
+Coupled Wellbore Productivity Index Reference Fluid, 1, -- reservoir-fluid (the default): the index above is for the reservoir's own fluid at 450 deg.C and 30 MPa. An index measured or assumed for a liquid-water well is given with 2 (liquid-water) and corresponds to a lower transmissivity, 763 md*m here. Coupled Wellbore Feedzone Transmissivity can be given in place of the index.
+Injectivity Index, 1.38, -- Fervo_Project_Cape-6
+
+Water Loss Fraction, 0.01
+Water Cost Adjustment Factor, 2
+
+Ambient Temperature, 10
+Utilization Factor, .913
+Circulation Pump Efficiency, 0.80
+
+# ******* WELL BORES PARAMETERS *******
+# *************************************
+
+Production Wellbore Model, 2, -- Self-flowing superhot wells simulated with the superhot-wellbore package in place of Ramey's model, the productivity-index inflow model and production well pumping.
+
+Number of Production Wells, 5, -- Each self-flowing well yields roughly 21 MWe net through the coupled wellbore power cycle, so 5 producers give a 100 MWe-class project.
+Number of Injection Wells per Production Well, 0.8, -- 4 injection wells
+
+Production Well Diameter, 8.535, -- [inch] Inner diameter of 9 5/8 inch casing, as for IDDP-1 (0.217 m) in Scott (2026).
+Injection Well Diameter, 8.535
+
+Production Wellhead Pressure, 10 MPa, -- Target wellhead pressure; the initial flow rate that delivers it is solved for. Give Production Flow Rate per Well instead to prescribe the flow rate.
+
+Coupled Wellbore Inflow Property Model, 1, -- pseudo-pressure (the default): the density and viscosity of the Darcy inflow are integrated along the path the fluid follows from the far field to the well, at constant enthalpy. Scott (2026) takes them at one state, the far-field pressure at the feedzone temperature (3, upstream). That state is denser than any on the path, and it gives 71.4 kg/s per well here in place of 44.8.
+Coupled Wellbore Heat Loss Coefficient, 2.5, -- [W/m/K] Wellbore-to-formation heat loss coefficient (Scott, 2026).
+Coupled Wellbore Casing Roughness, 4.6e-5, -- [m]
+Coupled Wellbore Maximum Solve Points, 4, -- Coupled reservoir-wellbore solves over the plant lifetime; each takes seconds.
+
+Injection Temperature, 70
+Maximum Drawdown, 0.1, -- The wellfield is redrilled when the reservoir gives up 10% less heat per kilogram of water than at the start. With this fracture geometry that happens well within the plant lifetime, and a superhot well stops self-flowing once the reservoir has cooled far enough, so redrilling is required to sustain production.
+Redrilling Trigger Temperature, 2, -- Maximum Drawdown applies to the heat that each kilogram of water takes from the reservoir. Near the critical point a small drop in temperature is a large loss of heat.
+Minimum Remaining Plant Lifetime for Redrilling, 1, -- [years] No redrilling in the last year of the plant lifetime.
+
+# *** SIMULATION PARAMETERS ***
+# *****************************
+Maximum Temperature, 600
+Time steps per year, 12

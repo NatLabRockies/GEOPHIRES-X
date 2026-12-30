@@ -41,13 +41,13 @@
   ],
   "properties": {
     "Reservoir Model": {
-      "description": "0: Simple cylindrical; 1: Multiple Parallel Fractures (Gringarten); 2: 1-D Linear Heat Sweep; 3: Single Fracture m/A Thermal Drawdown; 4: Annual Percentage Thermal Drawdown; 5: User-Provided Temperature Profile; 6: TOUGH2 Simulator; 7: SUTRA; 8: SBT",
+      "description": "0: Simple cylindrical; 1: Multiple Parallel Fractures (Gringarten); 2: 1-D Linear Heat Sweep; 3: Single Fracture m/A Thermal Drawdown; 4: Annual Percentage Thermal Drawdown; 5: User-Provided Temperature Profile; 6: TOUGH2 Simulator; 7: SUTRA; 8: SBT; 10: Multiple Parallel Fractures (Gringarten with Variable Heat Capacity)",
       "type": "integer",
       "units": null,
       "category": "Reservoir",
       "default": 4,
       "minimum": 0,
-      "maximum": 8,
+      "maximum": 10,
       "enum_values": [
         {
           "name": "CYLINDRICAL",
@@ -93,6 +93,11 @@
           "name": "SBT",
           "value": "SBT",
           "int_value": 8
+        },
+        {
+          "name": "MULTIPLE_PARALLEL_FRACTURES_NUMERICAL",
+          "value": "Multiple Parallel Fractures (Gringarten with Variable Heat Capacity)",
+          "int_value": 10
         }
       ]
     },
@@ -729,8 +734,34 @@
       "minimum": 1.0,
       "maximum": 30.0
     },
+    "Production Wellbore Model": {
+      "description": "0: Constant Temperature Drop; 1: Ramey; 2: Coupled Wellbore. Supersedes Ramey Production Wellbore Model, which is retained for backwards compatibility and takes effect when this parameter is not given. 0 applies Production Wellbore Temperature Drop. 2 (beta) solves the reservoir inflow and the wellbore together, so that the production flow rate, wellhead pressure and wellhead phase are results rather than inputs; it requires the superhot-wellbore package and is configured by the Coupled Wellbore parameters.",
+      "type": "integer",
+      "units": null,
+      "category": "Well Bores",
+      "default": 1,
+      "minimum": 0,
+      "maximum": 2,
+      "enum_values": [
+        {
+          "name": "CONSTANT_TEMPERATURE_DROP",
+          "value": "Constant Temperature Drop",
+          "int_value": 0
+        },
+        {
+          "name": "RAMEY",
+          "value": "Ramey",
+          "int_value": 1
+        },
+        {
+          "name": "COUPLED_WELLBORE",
+          "value": "Coupled Wellbore",
+          "int_value": 2
+        }
+      ]
+    },
     "Ramey Production Wellbore Model": {
-      "description": "Select whether to use Rameys model to estimate the geofluid temperature drop in the production wells",
+      "description": "Select whether to use Rameys model to estimate the geofluid temperature drop in the production wells. Superseded by Production Wellbore Model, which takes precedence when both are given.",
       "type": "boolean",
       "units": null,
       "category": "Well Bores",
@@ -836,6 +867,41 @@
       "default": 1.0,
       "minimum": 0.0,
       "maximum": "1.0"
+    },
+    "Redrilling Trigger Temperature": {
+      "description": "0: Produced Temperature; 1: Reservoir Output Temperature; 2: Reservoir Output Heat per Kilogram. The temperature history that Maximum Drawdown is measured on. 0: the produced (wellhead) temperature, including the production wellbore heat loss, so that Ramey's warm-up can delay the trigger. 1: the reservoir output temperature, i.e. thermal breakthrough of the reservoir itself, independent of the production wellbore model. 2: the heat that each kilogram of water takes from the reservoir, i.e. the enthalpy of water at the reservoir output temperature minus its enthalpy at the injection temperature, both at the initial reservoir pressure. For superhot reservoirs, where a small temperature drop near the pseudo-critical temperature can be a large loss of heat. The coupled wellbore model uses the reservoir output temperature in place of the produced temperature, because its wellhead temperature is only known after the redrilled history is solved.",
+      "type": "integer",
+      "units": null,
+      "category": "Well Bores",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 2,
+      "enum_values": [
+        {
+          "name": "PRODUCED",
+          "value": "Produced Temperature",
+          "int_value": 0
+        },
+        {
+          "name": "RESERVOIR",
+          "value": "Reservoir Output Temperature",
+          "int_value": 1
+        },
+        {
+          "name": "RESERVOIR_HEAT",
+          "value": "Reservoir Output Heat per Kilogram",
+          "int_value": 2
+        }
+      ]
+    },
+    "Minimum Remaining Plant Lifetime for Redrilling": {
+      "description": "If Maximum Drawdown would trigger the last redrilling event with less than this much of the plant lifetime left, that event is left out, and the remaining redrilling events are spaced evenly over the plant lifetime instead. The wells then cool somewhat beyond Maximum Drawdown. At 0 (the default), the wells are redrilled however short the remaining lifetime is. Redrilling events forced by Well Integrity Maximum Lifetime are never left out.",
+      "type": "number",
+      "units": "yr",
+      "category": "Well Bores",
+      "default": 0.0,
+      "minimum": 0.0,
+      "maximum": 100.0
     },
     "Well Integrity Maximum Lifetime": {
       "description": "Maximum chronological lifetime of the wellbore infrastructure before mechanical/chemical failure forces a redrilling event, independent of thermal drawdown. Models a deterministic first-order approximation of well integrity failure (compressive yielding, high-temperature creep, low-cycle fatigue, cement degradation, sulfide stress cracking, etc.) that is particularly relevant for Superhot Rock systems where wellbore infrastructure may typically fail before thermal depletion. Redrilling is triggered at the minimum of the thermal drawdown index defined by Maximum Drawdown and this chronological index. If not provided, defaults to project lifetime (no mechanical failure).",
@@ -1128,6 +1194,231 @@
       "minimum": 1000,
       "maximum": 15000.0
     },
+    "Coupled Wellbore Feedzone Transmissivity": {
+      "description": "Permeability-thickness product (k*b) of the feedzone in millidarcy-metres (md*m), which controls the radial Darcy drawdown in the coupled wellbore model. Leave at -1 to derive it from the Productivity Index at the initial reservoir state; specify it to parameterize the inflow as in Scott (2026).",
+      "type": "number",
+      "units": null,
+      "category": "Well Bores",
+      "default": -1.0,
+      "minimum": -1.0,
+      "maximum": 10000000.0
+    },
+    "Coupled Wellbore Inflow Property Model": {
+      "description": "1: pseudo-pressure; 2: pseudo-pressure-isothermal; 3: upstream. Where the radial Darcy inflow of the coupled wellbore model takes the density and viscosity of the fluid: pseudo-pressure (integrated over pressure from the far field to the bottom of the well at constant enthalpy, the path the fluid follows as it expands toward the well), pseudo-pressure-isothermal (the same integral at the far-field temperature) or upstream (one state, the far-field pressure at the feedzone temperature, as in Scott (2026)). The three agree for liquid water. Steam-like and supercritical fluid expands and cools on the way to the well, so the upstream state is denser and more mobile than any state on that path, and upstream then gives a higher flow rate for a given drawdown than either integral. The value can be given by its name in place of its number.",
+      "type": "integer",
+      "units": null,
+      "category": "Well Bores",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 3,
+      "enum_values": [
+        {
+          "name": "PSEUDO_PRESSURE",
+          "value": "pseudo-pressure",
+          "int_value": 1
+        },
+        {
+          "name": "PSEUDO_PRESSURE_ISOTHERMAL",
+          "value": "pseudo-pressure-isothermal",
+          "int_value": 2
+        },
+        {
+          "name": "UPSTREAM",
+          "value": "upstream",
+          "int_value": 3
+        }
+      ]
+    },
+    "Coupled Wellbore Skin Factor": {
+      "description": "Skin factor S of the radial Darcy inflow of the coupled wellbore model, added to ln(drainage radius / wellbore radius): positive for a damaged zone around the well, negative for a stimulated one. A vertical fracture of half-length x_f with infinite conductivity is S = ln(2 r_w / x_f) (Prats, 1961), about -5.5 for a 50 m half-length and a 0.1 m wellbore radius. ln(drainage radius / wellbore radius) + S must be positive. With Coupled Wellbore Feedzone Transmissivity given, the skin factor changes the drawdown and the flow rate. With Productivity Index given it does not, because the index is the productivity of the well with its skin: the skin factor then changes the transmissivity that the index implies.",
+      "type": "number",
+      "units": null,
+      "category": "Well Bores",
+      "default": 0.0,
+      "minimum": -10.0,
+      "maximum": 100.0
+    },
+    "Coupled Wellbore Productivity Index Reference Fluid": {
+      "description": "1: reservoir-fluid; 2: liquid-water. The fluid that Productivity Index refers to when the coupled wellbore model converts it to the transmissivity of its Darcy inflow: reservoir-fluid (the fluid at the initial reservoir temperature and pressure, so the index is the productivity of the well at a small drawdown) or liquid-water (liquid water at Coupled Wellbore Productivity Index Reference Temperature and the reservoir pressure, for an index measured or assumed for a liquid-water well). The two agree for a liquid-water reservoir at the reference temperature. Steam-like and supercritical reservoir fluid is less dense for its viscosity than liquid water, so an index for liquid water that is converted with the reservoir fluid gives too high a transmissivity. A warning says so when the reservoir fluid is not liquid and this parameter is not given. Coupled Wellbore Feedzone Transmissivity is the recommended input for such reservoirs. The value can be given by its name in place of its number.",
+      "type": "integer",
+      "units": null,
+      "category": "Well Bores",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 2,
+      "enum_values": [
+        {
+          "name": "RESERVOIR_FLUID",
+          "value": "reservoir-fluid",
+          "int_value": 1
+        },
+        {
+          "name": "LIQUID_WATER",
+          "value": "liquid-water",
+          "int_value": 2
+        }
+      ]
+    },
+    "Coupled Wellbore Productivity Index Reference Temperature": {
+      "description": "Temperature of the liquid water that Productivity Index refers to, with Coupled Wellbore Productivity Index Reference Fluid 2 (liquid-water). Its density and viscosity are taken at this temperature and the initial reservoir pressure, at which the water must be liquid.",
+      "type": "number",
+      "units": "degC",
+      "category": "Well Bores",
+      "default": 200.0,
+      "minimum": 10.0,
+      "maximum": 370.0
+    },
+    "Coupled Wellbore Casing Roughness": {
+      "description": "Absolute roughness of the production casing used for the frictional pressure gradient in the coupled wellbore model.",
+      "type": "number",
+      "units": "meter",
+      "category": "Well Bores",
+      "default": 4.6e-05,
+      "minimum": 0.0,
+      "maximum": 0.01
+    },
+    "Coupled Wellbore Heat Loss Coefficient": {
+      "description": "Overall wellbore-to-formation heat transfer coefficient U per metre of well (W/m/K) used for conductive heat loss in the coupled wellbore model, in place of Ramey's model.",
+      "type": "number",
+      "units": "W/m/K",
+      "category": "Well Bores",
+      "default": 2.5,
+      "minimum": 0.0,
+      "maximum": 100.0
+    },
+    "Coupled Wellbore Convective Acceleration": {
+      "description": "Include the convective acceleration term in the momentum equation of the coupled wellbore model: the pressure it takes to accelerate fluid that expands on its way up the well. It lowers the wellhead pressure by well under 1% for a steam-like wellhead at 10 MPa or more, and by several percent in a flashing column or at a wellhead pressure of 2 MPa. False gives the momentum equation of Scott (2026), with gravity and friction only.",
+      "type": "boolean",
+      "units": null,
+      "category": "Well Bores",
+      "default": true,
+      "minimum": null,
+      "maximum": null
+    },
+    "Coupled Wellbore Integration Step": {
+      "description": "Vertical step, in whole metres, of the bottom-to-surface wellbore march in the coupled production wellbore model. The well depth is rounded to a whole number of steps.",
+      "type": "integer",
+      "units": "meter",
+      "category": "Well Bores",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "Coupled Wellbore Maximum Solve Points": {
+      "description": "Maximum number of solves of the coupled wellbore model over the plant lifetime (or per redrilling period). Each solve takes seconds; time steps in between are linearly interpolated. Use 0 to solve at every time step. A reservoir that does not decline is solved once regardless.",
+      "type": "integer",
+      "units": null,
+      "category": "Well Bores",
+      "default": 8,
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "Coupled Wellbore Pump Policy": {
+      "description": "1: never; 2: auto; 3: always. Production pump policy of the coupled wellbore model: never (a well that cannot deliver the prescribed flow rate to the surface aborts the run), auto (a downhole pump is added when the unpumped well does not reach the surface or reaches it below Coupled Wellbore Minimum Self-Flow Wellhead Pressure) or always (pumped whenever a liquid pump intake exists). Circulation Pump Efficiency is the pump efficiency. The value can be given by its name in place of its number.",
+      "type": "integer",
+      "units": null,
+      "category": "Well Bores",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 3,
+      "enum_values": [
+        {
+          "name": "NEVER",
+          "value": "never",
+          "int_value": 1
+        },
+        {
+          "name": "AUTO",
+          "value": "auto",
+          "int_value": 2
+        },
+        {
+          "name": "ALWAYS",
+          "value": "always",
+          "int_value": 3
+        }
+      ]
+    },
+    "Coupled Wellbore Pump Envelope": {
+      "description": "1: flag; 2: enforce; 3: omit. What happens when the production pump would have to be set deeper than Coupled Wellbore Pump Maximum Depth or with an intake hotter than Coupled Wellbore Pump Maximum Intake Temperature, or when the column has no single-phase liquid intake: flag (the pump is modelled and the condition reported in Production Pump Flags), enforce (the run aborts with the reason) or omit (no such pump is installed: a well that reaches the surface on its own is left self-flowing below Coupled Wellbore Minimum Self-Flow Wellhead Pressure, with the condition reported in Production Pump Flags, and the run aborts only when it does not). The value can be given by its name in place of its number.",
+      "type": "integer",
+      "units": null,
+      "category": "Well Bores",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 3,
+      "enum_values": [
+        {
+          "name": "FLAG",
+          "value": "flag",
+          "int_value": 1
+        },
+        {
+          "name": "ENFORCE",
+          "value": "enforce",
+          "int_value": 2
+        },
+        {
+          "name": "OMIT",
+          "value": "omit",
+          "int_value": 3
+        }
+      ]
+    },
+    "Coupled Wellbore Pump Maximum Depth": {
+      "description": "Deepest admissible setting depth of the production pump (electric submersible pump envelope) in the coupled wellbore model.",
+      "type": "number",
+      "units": "meter",
+      "category": "Well Bores",
+      "default": 1500.0,
+      "minimum": 0.0,
+      "maximum": 15000.0
+    },
+    "Coupled Wellbore Pump Maximum Intake Temperature": {
+      "description": "Hottest admissible fluid temperature at the production pump intake (electric submersible pump envelope) in the coupled wellbore model.",
+      "type": "number",
+      "units": "degC",
+      "category": "Well Bores",
+      "default": 250.0,
+      "minimum": 0.0,
+      "maximum": 400.0
+    },
+    "Coupled Wellbore Minimum Self-Flow Wellhead Pressure": {
+      "description": "Wellhead pressure below which a well that reaches the surface on its own is pumped anyway (Coupled Wellbore Pump Policy auto). A pumped well is delivered at this pressure at least. Production Wellhead Pressure, when given together with Production Flow Rate per Well and higher than this floor, raises the floor and becomes the pumped wellhead pressure.",
+      "type": "number",
+      "units": "kPa",
+      "category": "Well Bores",
+      "default": 1000.0,
+      "minimum": 0.0,
+      "maximum": 50000.0
+    },
+    "Coupled Wellbore Pump NPSH Margin": {
+      "description": "Margin the pressure must keep above the vapor pressure of the fluid at the production pump intake (net positive suction head and non-condensable gas allowance, 50 psi in the productivity-index pump model); the pumped wellhead pressure keeps the same margin so the wellhead stream stays liquid, and is not lower than Coupled Wellbore Minimum Self-Flow Wellhead Pressure.",
+      "type": "number",
+      "units": "kPa",
+      "category": "Well Bores",
+      "default": 344.7,
+      "minimum": 0.0,
+      "maximum": 10000.0
+    },
+    "Coupled Wellbore Power Cycle Flash Pressure": {
+      "description": "Separator pressure of the coupled-wellbore flash cycle: the wellhead stream is throttled to it and the separated steam is expanded from it. The cycle gives no power for a wellhead below this pressure. A higher pressure converts more of a steam-rich wellhead stream at high pressure (22% more at 4 MPa than at 1 MPa for example_SHR-4's 10 MPa wellhead) and leaves the turbine exhaust wetter (steam quality 0.81 against 0.85).",
+      "type": "number",
+      "units": "kPa",
+      "category": "Well Bores",
+      "default": 1000.0,
+      "minimum": 100.0,
+      "maximum": 22000.0
+    },
+    "Coupled Wellbore Power Cycle Working Fluid Pressure": {
+      "description": "Pressure of the water working fluid of the coupled-wellbore binary cycle. The cycle gives no power unless the wellhead is more than 5 K hotter than the boiling temperature at this pressure (180 degC at 1 MPa, 250 degC at 4 MPa). A higher pressure converts more of a hot wellhead stream (15% more at 4 MPa than at 1 MPa for example_SHR-5's 21 MPa, 389 degC wellhead).",
+      "type": "number",
+      "units": "kPa",
+      "category": "Well Bores",
+      "default": 1000.0,
+      "minimum": 100.0,
+      "maximum": 22000.0
+    },
     "End-Use Option": {
       "description": "Select the end-use application of the geofluid heat: 1: Electricity; 2: Direct-Use Heat; 31: Cogeneration Topping Cycle, Heat sales considered as extra income; 32: Cogeneration Topping Cycle, Electricity sales considered as extra income; 41: Cogeneration Bottoming Cycle, Heat sales considered as extra income; 42: Cogeneration Bottoming Cycle, Electricity sales considered as extra income; 51: Cogeneration Parallel Cycle, Heat sales considered as extra income; 52: Cogeneration Parallel Cycle, Electricity sales considered as extra income",
       "type": "integer",
@@ -1180,13 +1471,13 @@
       ]
     },
     "Power Plant Type": {
-      "description": "Specify the type of physical plant. 1: Subcritical ORC; 2: Supercritical ORC; 3: Single-Flash; 4: Double-Flash; 5: Absorption Chiller; 6: Heat Pump; 7: District Heating; 8: Reservoir Thermal Energy Storage; 9: Industrial",
+      "description": "Specify the type of physical plant. 1: Subcritical ORC; 2: Supercritical ORC; 3: Single-Flash; 4: Double-Flash; 5: Absorption Chiller; 6: Heat Pump; 7: District Heating; 8: Reservoir Thermal Energy Storage; 9: Industrial; 10: Coupled Wellbore Power Cycle. 10 is in beta and requires Production Wellbore Model 2 (Coupled Wellbore).",
       "type": "integer",
       "units": null,
       "category": "Surface Plant",
       "default": 1,
       "minimum": 1,
-      "maximum": 9,
+      "maximum": 10,
       "enum_values": [
         {
           "name": "SUB_CRITICAL_ORC",
@@ -1232,6 +1523,11 @@
           "name": "INDUSTRIAL",
           "value": "Industrial",
           "int_value": 9
+        },
+        {
+          "name": "COUPLED_WELLBORE",
+          "value": "Coupled Wellbore Power Cycle",
+          "int_value": 10
         }
       ]
     },
@@ -1396,6 +1692,59 @@
       "default": 0.0,
       "minimum": -180,
       "maximum": 180
+    },
+    "Coupled Wellbore Power Cycle Parasitic Load": {
+      "description": "Fraction of the gross turbine power of the coupled-wellbore power cycle consumed by plant parasitic loads (cooling, gas extraction, feed pumps) and generator losses. The coupled-wellbore power cycle reports gross turbine power; Scott (2026) cites 5 to 15 percent for typical geothermal plants. Applies to the coupled-wellbore cycle and to the dry-steam turbine of the wet double flash only; the liquid water plant correlations are net. Production and injection well pumping are accounted for separately.",
+      "type": "number",
+      "units": "",
+      "category": "Surface Plant",
+      "default": 0.1,
+      "minimum": 0.0,
+      "maximum": 0.5
+    },
+    "Coupled Wellbore Plant Policy": {
+      "description": "1: cycle-only; 2: correlation-first; 3: best-output. cycle-only: the coupled-wellbore power cycle (the binary/flash cycle of superhot-wellbore) at every time step. correlation-first: per time step, a sub-critical liquid wellhead is served by GEOPHIRES's supercritical ORC correlation (up to Coupled Wellbore ORC Maximum Wellhead Temperature) or double-flash correlation, a sub-critical two-phase wellhead by a wet double flash (double-flash correlation on the separated liquid plus the dry-steam turbine work of the steam fraction, admitted at no more than Coupled Wellbore Wet Double Flash Maximum Admission Pressure), a dense supercritical wellhead by the liquid correlations and a superheated or vapor-like supercritical wellhead by the coupled-wellbore cycle. best-output: per time step, the admissible path (as under correlation-first, plus the coupled-wellbore cycle for a two-phase wellhead and both liquid correlations for a liquid one, the ORC correlation above its ceiling valued at the ceiling) that yields the most electricity. The value can be given by its name in place of its number. correlation-first is the default because cycle-only does not serve a pumped liquid wellhead: its flash cycle discards the separated liquid.",
+      "type": "integer",
+      "units": null,
+      "category": "Surface Plant",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 3,
+      "enum_values": [
+        {
+          "name": "CYCLE_ONLY",
+          "value": "cycle-only",
+          "int_value": 1
+        },
+        {
+          "name": "CORRELATION_FIRST",
+          "value": "correlation-first",
+          "int_value": 2
+        },
+        {
+          "name": "BEST_OUTPUT",
+          "value": "best-output",
+          "int_value": 3
+        }
+      ]
+    },
+    "Coupled Wellbore ORC Maximum Wellhead Temperature": {
+      "description": "Under the correlation-first plant policy, a sub-critical liquid wellhead up to this temperature is served by the supercritical ORC correlation (whose utilization efficiency fit peaks near 245 degC), a hotter one by the double-flash correlation. Under best-output, a hotter liquid wellhead can still take the ORC correlation, valued at this temperature (the enthalpy above it is not converted), when that yields more than the double-flash correlation.",
+      "type": "number",
+      "units": "degC",
+      "category": "Surface Plant",
+      "default": 245.0,
+      "minimum": 150.0,
+      "maximum": 300.0
+    },
+    "Coupled Wellbore Wet Double Flash Maximum Admission Pressure": {
+      "description": "Highest pressure at which the steam turbine of the wet double flash admits steam. Steam separated at a higher wellhead pressure is throttled to this pressure; the moisture that forms is separated and valued with the double-flash correlation, and the dry steam is expanded from this pressure. Saturated steam expanded from 7 to 20 MPa would leave the turbine at a steam quality of 0.78 to 0.67; from 4 MPa it leaves at 0.81, and from 1 MPa at 0.85. The limit lowers the work of the steam share by 6% at a 7 MPa wellhead and by 8% at 10 MPa. A value at or above the wellhead pressure leaves the steam unthrottled.",
+      "type": "number",
+      "units": "kPa",
+      "category": "Surface Plant",
+      "default": 4000.0,
+      "minimum": 100.0,
+      "maximum": 22064.0
     },
     "Dead-state Pressure": {
       "description": "",

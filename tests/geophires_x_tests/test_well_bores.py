@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 from base_test_case import BaseTestCase
 
 # ruff: noqa: I001  # Successful module initialization is dependent on this specific import order.
+
+import geophires_x.Model  # noqa: F401  # WellBores and Model import each other
+from geophires_x.WellBores import get_redrilling_schedule
 
 # noinspection PyProtectedMember
 from geophires_x_client import GeophiresInputParameters
@@ -193,6 +197,32 @@ class WellBoresTestCase(BaseTestCase):
                     params={'Number of Multilateral Sections per Vertical Section': 1},
                 )
             )
+
+    def test_redrilling_schedule(self):
+        # 25 years of monthly values that fall by 1 % of the initial value per year
+        history = 100.0 - np.arange(300) / 12.0
+
+        def schedule(maximum_drawdown: float, **kwargs) -> tuple[int, int]:
+            return get_redrilling_schedule(history, maximum_drawdown, 25.0, **kwargs)
+
+        self.assertEqual((0, 0), schedule(0.3))
+        self.assertEqual((2, 121), schedule(0.1))
+        self.assertEqual((1, 241), schedule(0.2))
+
+        with self.subTest('well integrity'):
+            self.assertEqual((4, 66), schedule(0.3, integrity_lifetime_yr=5.5))
+            self.assertEqual((2, 121), schedule(0.1, integrity_lifetime_yr=15.0))
+            self.assertEqual((0, 0), schedule(0.3, integrity_lifetime_yr=25.0))
+
+        with self.subTest('minimum remaining lifetime'):
+            # The only redrilling event would come after 24.1 years
+            self.assertEqual((1, 289), schedule(0.24, min_remaining_lifetime_yr=0.9))
+            self.assertEqual((0, 0), schedule(0.24, min_remaining_lifetime_yr=1.0))
+            # The second would come after 24.2 years, so the first moves to the middle of the project lifetime
+            self.assertEqual((2, 145), schedule(0.12, min_remaining_lifetime_yr=0.8))
+            self.assertEqual((1, 150), schedule(0.12, min_remaining_lifetime_yr=1.0))
+            # The wells last 12 years, so both events are needed
+            self.assertEqual((2, 144), schedule(0.12, min_remaining_lifetime_yr=2.0, integrity_lifetime_yr=12.0))
 
     def test_redrilling_thermal_drawdown_dominates(self):
         """

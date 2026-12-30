@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import gc
+import importlib.util
 import os
 import tempfile
 import uuid
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +13,7 @@ import numpy as np
 
 from geophires_x.GeoPHIRESUtils import sig_figs
 from geophires_x.OptionList import PlantType
+from geophires_x.OptionList import ProductionWellboreModel
 from geophires_x.OptionList import WellDrillingCostCorrelation
 from geophires_x_client import GeophiresXClient
 from geophires_x_client import GeophiresXResult
@@ -27,6 +30,11 @@ from geophires_x_tests.test_options_list import WellDrillingCostCorrelationTestC
 from geophires_x.EconomicsSam import _cash_flow_profile_row
 
 from tests.base_test_case import BaseTestCase
+
+# The examples of the Coupled Wellbore Model need the superhot-wellbore package (the coupled-wellbore extra), which CI
+# installs (tox.ini). While the model is in beta, test_geophires_examples warns when the package is missing.
+# TODO set to False when the model is released (out of beta): CI then fails instead.
+_COUPLED_WELLBORE_MODEL_IS_BETA = True
 
 
 # noinspection PyTypeChecker
@@ -195,6 +203,22 @@ class GeophiresXTestCase(BaseTestCase):
         def get_output_file_for_example(example_file: str):
             return self._get_test_file_path(Path('examples', f'{example_file.split(".txt")[0]}.out'))
 
+        superhot_wellbore_available = importlib.util.find_spec('superhot_wellbore') is not None
+
+        def requires_missing_superhot_wellbore(example_file: str) -> bool:
+            """Examples using Production Wellbore Model 2 need the optional superhot-wellbore package."""
+            # Imported here because importing WellBores before Model is a circular import at module load.
+            from geophires_x.WellBores import PRODUCTION_WELLBORE_MODEL_PARAMETER_NAME
+
+            if superhot_wellbore_available or not example_file.endswith('.txt'):
+                return False
+            with open(self._get_test_file_path(Path('examples', example_file)), encoding='utf-8') as f:
+                for line in f:
+                    parts = [it.strip() for it in line.split(',')]
+                    if len(parts) > 1 and parts[0] == PRODUCTION_WELLBORE_MODEL_PARAMETER_NAME:
+                        return parts[1] == str(ProductionWellboreModel.COUPLED_WELLBORE.int_value)
+            return False
+
         # fmt:off
         # @formatter:off
         example_files = sorted(
@@ -204,6 +228,8 @@ class GeophiresXTestCase(BaseTestCase):
                 )
                 # TOUGH not enabled for testing - see https://github.com/NREL/GEOPHIRES-X/issues/318
                 and not example_file_path_.startswith(('example6.txt', 'example7.txt'))
+                # Production Wellbore Model 2 examples require the optional superhot-wellbore package
+                and not requires_missing_superhot_wellbore(example_file_path_)
                 and '.out' not in example_file_path_
                 and '.json' not in example_file_path_
                 and '.csv' not in example_file_path_,
@@ -214,6 +240,25 @@ class GeophiresXTestCase(BaseTestCase):
         # @formatter:on
         # fmt:on
         # (2 types of formatting control markers above to prevent both ruff/black and PyCharm from applying formatting)
+
+        untested_examples = sorted(
+            filter(requires_missing_superhot_wellbore, self._list_test_files_dir(test_files_dir='examples'))
+        )
+        if len(untested_examples) > 0:
+            untested_msg = (
+                'superhot-wellbore is not installed, so the examples of the Coupled Wellbore Model are not tested: '
+                f'{", ".join(untested_examples)}. It is the coupled-wellbore extra of the GEOPHIRES installation '
+                '(pip install -e ".[coupled-wellbore]"), which tox.ini installs in CI.'
+            )
+            if self._is_github_actions() and not _COUPLED_WELLBORE_MODEL_IS_BETA:
+                self.fail(untested_msg)
+
+            log.warning(untested_msg)
+            # pytest lists the warning in its warnings summary, which it also prints when the test passes. pytest.ini
+            # turns warnings into errors, so this one is exempted here.
+            with warnings.catch_warnings():
+                warnings.simplefilter('always')
+                warnings.warn(untested_msg, stacklevel=1)
 
         # Run SBT examples last because they take an inordinately long time (tens of seconds even on a fast machine).
         # This reduces time spent waiting for tests to run if you are iterating on changes that affect non-SBT examples.

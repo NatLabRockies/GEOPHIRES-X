@@ -1,0 +1,113 @@
+# Example: Superhot Rock (SHR) 6: Pumped 200 deg.C EGS Well with the coupled wellbore model
+#
+# A 200 deg.C EGS well at 36.7 deg.C/km with the fracture geometry and the early-of-a-kind (EOAK) productivity and
+# injectivity indices of the SHR LCOE Analysis (SWS Geothermal and Clean Air Task Force,
+# https://scientificwebservices.com/shr/), run through the same production wellbore chain as the superhot examples
+# (example_SHR-4, example_SHR-5): Gringarten reservoir, the superhot-wellbore Darcy inflow and bottom-to-surface
+# wellbore march, and the Coupled Wellbore Power Cycle plant (Power Plant Type 10). At 200 deg.C and 5.12 km with a
+# productivity index of 0.75 kg/s/bar the 60 kg/s per well cannot reach the surface on its own, so the superhot-wellbore
+# production pump stage (Coupled Wellbore Pump Policy 2, auto) sets a downhole pump at the shallowest depth with a
+# liquid column below it (about 600 m, 190 deg.C intake) and lifts the flow to a liquid wellhead just above its vapor
+# pressure. The production pumping power is subtracted from the plant output and the pumps are costed with the standard
+# GEOPHIRES production pump correlation. Under the wellhead-state plant policy the liquid wellhead (about 191 deg.C) is
+# served by GEOPHIRES's supercritical ORC correlation (correlation_orc plant path), so the plant is costed as a
+# supercritical ORC plant.
+#
+# Requires the coupled-wellbore extra of the GEOPHIRES installation: see Coupled Wellbore Model (beta) in INSTALL.rst.
+
+# ******************** RESERVOIR ********************
+Reservoir Model, 1, -- Multiple Parallel Fractures Model (Gringarten et al., 1975)
+
+Reservoir Depth, 5.12, -- [km] 200 deg.C at 36.7 deg.C/km with a 12 deg.C surface
+Reservoir Density, 2800
+Reservoir Heat Capacity, 790
+Reservoir Thermal Conductivity, 3.05
+Reservoir Porosity, 0.0118
+
+Reservoir Volume Option, 1, -- FRAC_NUM_SEP: calculate heat-in-place based on realistic fracture geometry. Number of Fractures calculated in code.
+Fracture Shape, 3, -- Square (Congruent with Gringarten)
+Fracture Height, 174.64
+Fracture Separation, 9.8255
+Number of Fractures per Stimulated Well, 150
+
+Number of Segments, 1
+Gradient 1, 36.7
+Surface Temperature, 12
+Maximum Temperature, 600
+
+# ******************** WELL BORES ********************
+Production Wellbore Model, 2, -- Production wells simulated with the superhot-wellbore package (Darcy inflow, wellbore march, production pump stage) in place of Ramey's model and the productivity-index pump model.
+
+Number of Production Wells, 12
+Number of Injection Wells per Production Well, 0.666, -- Modeled on the reference case 5-well bench pattern (3 producers : 2 injectors) described in Singh et al., 2025.
+
+Well Geometry Configuration, 4, -- L (required for lateral costing)
+Number of Multilateral Sections per Vertical Section, 1
+Nonvertical Length per Multilateral Section, 1474
+
+Production Well Diameter, 8.535, -- Inner diameter of 9 5/8 inch casing
+Injection Well Diameter, 8.535
+
+Productivity Index, 0.7482, -- [kg/s/bar] EOAK value of the SHR LCOE Analysis (a fraction of the NREL 2024b ATB conservative-scenario value)
+Injectivity Index, 0.9045, -- [kg/s/bar] EOAK value of the SHR LCOE Analysis
+
+Production Flow Rate per Well, 60
+
+Injection Temperature, 60
+Injection Wellbore Temperature Gain, 3
+
+Maximum Drawdown, 0.0025, -- Models potential thermal breakthrough requiring redrilling in conjunction with reservoir volume & fracture geometry
+
+Coupled Wellbore Pump Policy, 2, -- auto: pump the well when it does not self-flow (does not reach the surface, or reaches it below Coupled Wellbore Minimum Self-Flow Wellhead Pressure)
+Coupled Wellbore Pump Envelope, 1, -- flag: a pump outside the depth / intake temperature envelope is modelled and reported in the pump flags
+Coupled Wellbore Pump Maximum Depth, 1500
+Coupled Wellbore Pump Maximum Intake Temperature, 250
+Coupled Wellbore Minimum Self-Flow Wellhead Pressure, 1000, -- [kPa]
+Coupled Wellbore Maximum Solve Points, 4, -- Coupled wellbore solves per redrilling period; each takes seconds.
+
+# ******************** SURFACE PLANT ********************
+End-Use Option, 1, -- Electricity
+Power Plant Type, 10, -- Coupled Wellbore Power Cycle plant
+Coupled Wellbore Plant Policy, 2, -- correlation-first. Liquid wellhead: GEOPHIRES ORC / double-flash correlations; two-phase wellhead: wet double flash; supercritical or superheated wellhead: the superhot-wellbore power cycle
+Coupled Wellbore ORC Maximum Wellhead Temperature, 245
+
+Utilization Factor, .9
+Water Loss Fraction, 0.2375, -- Average of 14.5-33% range (Clark et al., 2010)
+Ambient Temperature, 10
+Plant Lifetime, 25
+Circulation Pump Efficiency, 0.80
+Plant Outlet Pressure, 1 atm
+
+Construction CAPEX Schedule, 0.014,0.027,0.139,0.431,0.389, -- Matches Fervo_Project_Cape-5
+Construction Years, 5, -- Matches Fervo_Project_Cape-5
+
+# ******************** ECONOMICS ********************
+Economic Model, 5, -- SAM Single Owner PPA
+
+Starting Electricity Sale Price, 0.095, -- Upper end of ranges given in NREL Annual Technology Baseline (ATB) (NREL, 2024)
+Electricity Escalation Rate Per Year, 0.00057
+Electricity Escalation Start Year, 1
+Ending Electricity Sale Price, 0.15
+
+Fraction of Investment in Bonds, .7
+Inflated Bond Interest Rate, .07, -- 2024b ATB (NREL)
+Inflated Bond Interest Rate During Construction, 0.105
+Bond Financing Start Year, -2 yr, -- Equity-only for first 2 construction years (ATB)
+
+Inflation Rate, .027
+
+Combined Income Tax Rate, 0, -- Analysis is performed in a global context without any jurisdiction-specific tax assumptions.
+Property Tax Rate, 0
+
+Reservoir Stimulation Capital Cost per Fracture Surface Area, 0.87431693989, -- Derived from the GEOPHIRES Cape Station case study's baseline stimulation cost of $4.0M
+Reservoir Stimulation Capital Cost per Production Well, -1, -- Indicates both production and injection wells are stimulated.
+
+Field Gathering System Capital Cost Adjustment Factor, 0.339
+
+Well Drilling Cost Correlation, 5, -- Simple per-meter cost, as the SHR LCOE Analysis prices its EOAK wells
+All-in Vertical Drilling Costs, 1500
+All-in Nonvertical Drilling Costs, 1500
+
+# ******************** OTHER ********************
+Time steps per year, 12
+Print Output to Console, 0

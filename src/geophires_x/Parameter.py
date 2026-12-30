@@ -17,7 +17,7 @@ from abc import ABC
 from pint import UndefinedUnitError
 from pint.facets.plain import PlainQuantity
 
-from geophires_x.OptionList import GeophiresInputEnum
+from geophires_x.OptionList import GeophiresInputEnum, GeophiresNamedInputEnum
 from geophires_x.Units import *
 
 SCHEDULE_DSL_MULTIPLIER_SYMBOL = '*'
@@ -311,6 +311,24 @@ class listParameter(Parameter):
     """
 
 
+def _int_parameter_input_value(input_string: str, param: intParameter) -> int:
+    """
+    The integer that an input string gives an intParameter. A parameter whose values are a GeophiresNamedInputEnum can
+    be given the name of a value in place of its number.
+    """
+
+    values_enum = param.ValuesEnum
+    if values_enum is None or not issubclass(values_enum, GeophiresNamedInputEnum):
+        return int(float(input_string))
+
+    member = values_enum.from_input_string(input_string)
+    if member is None:
+        choices = ', '.join(f'{it.int_value} ({it.value})' for it in values_enum)
+        raise ValueError(f'{param.Name} must be one of {choices}; got {input_string!r}.')
+
+    return member.int_value
+
+
 def ReadParameter(ParameterReadIn: ParameterEntry, ParamToModify, model) -> None:
     """
     ReadParameter: A method to take a single ParameterEntry object and use it to update the associated Parameter.
@@ -370,7 +388,7 @@ def ReadParameter(ParameterReadIn: ParameterEntry, ParamToModify, model) -> None
         )
 
     if isinstance(ParamToModify, intParameter):
-        New_val = int(float(ParameterReadIn.sValue))
+        New_val = _int_parameter_input_value(ParameterReadIn.sValue, ParamToModify)
 
         if New_val == ParamToModify.DefaultValue:
             if len(ParamToModify.ErrMessage) > 0:

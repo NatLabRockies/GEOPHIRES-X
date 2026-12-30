@@ -1,6 +1,7 @@
 from typing import ClassVar
 
 from base_test_case import BaseTestCase
+from geophires_x.OptionList import CoupledWellborePlantPolicy
 from geophires_x.OptionList import EndUseOptions
 from geophires_x.OptionList import PlantType
 from geophires_x.OptionList import ReservoirModel
@@ -86,3 +87,21 @@ class ReservoirModelTestCase(BaseTestCase):
         self.assertEqual(
             'Multiple Parallel Fractures Model (Gringarten)', ReservoirModel.MULTIPLE_PARALLEL_FRACTURES.display_name
         )
+
+
+class GeophiresNamedInputEnumTestCase(BaseTestCase):
+    def test_a_value_is_found_by_its_name_or_its_number(self):
+        for input_string in ('best-output', ' Best-Output ', '3', '3.0'):
+            with self.subTest(input_string=input_string):
+                self.assertIs(
+                    CoupledWellborePlantPolicy.from_input_string(input_string), CoupledWellborePlantPolicy.BEST_OUTPUT
+                )
+
+    def test_input_that_is_neither_a_name_nor_a_number_of_a_value_finds_none(self):
+        for input_string in ('best', '0', '4', '', 'inf', 'BEST_OUTPUT'):
+            with self.subTest(input_string=input_string):
+                self.assertIsNone(CoupledWellborePlantPolicy.from_input_string(input_string))
+
+    def test_from_int(self):
+        self.assertIs(CoupledWellborePlantPolicy.from_int(1), CoupledWellborePlantPolicy.CYCLE_ONLY)
+        self.assertIsNone(CoupledWellborePlantPolicy.from_int(0))

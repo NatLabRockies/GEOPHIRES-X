@@ -17,6 +17,9 @@ geophires_x
 .. automodule:: geophires_x.MPFReservoir
     :members:
 
+.. automodule:: geophires_x.MPFNumericalReservoir
+    :members:
+
 .. automodule:: geophires_x.SFReservoir
     :members:
 

@@ -25,6 +25,38 @@ class GeophiresInputEnum(str, Enum):
         return str(self) != str(other)
 
 
+class GeophiresNamedInputEnum(GeophiresInputEnum):
+    """
+    An input enum whose values can be given by name as well as by number: 'auto' as well as 2. The name of a value is
+    its string value. Parameter.ReadParameter reads an intParameter whose ValuesEnum is one of these either way.
+    """
+
+    @classmethod
+    def from_int(cls, int_val: int):
+        for member in cls:
+            if member.int_value == int_val:
+                return member
+
+        return None
+
+    @classmethod
+    def from_input_string(cls, input_string: str):
+        """
+        :return: the value that the input names or numbers, or None if it is neither. Names are matched without regard
+            to case, and numbers as intParameters read them ('2.0' is 2).
+        """
+
+        normalized = str(input_string).strip().lower()
+        for member in cls:
+            if normalized == member.value.lower():
+                return member
+
+        try:
+            return cls.from_int(int(float(normalized)))
+        except (ValueError, OverflowError):
+            return None
+
+
 _EXTRA_HEAT_SNIPPET = 'Heat sales considered as extra income'
 _EXTRA_ELECTRICITY_SNIPPET = 'Electricity sales considered as extra income'
 
@@ -86,6 +118,7 @@ class PlantType(GeophiresInputEnum):
     DISTRICT_HEATING = 7, "District Heating"
     RTES = 8, "Reservoir Thermal Energy Storage"
     INDUSTRIAL = 9, "Industrial"
+    COUPLED_WELLBORE = 10, "Coupled Wellbore Power Cycle"
 
     @staticmethod
     def from_input_string(input_string: str):
@@ -138,6 +171,8 @@ class ReservoirModel(GeophiresInputEnum):
     TOUGH2_SIMULATOR = 6, "TOUGH2 Simulator"
     SUTRA = 7, "SUTRA"
     SBT = 8, "SBT"
+    # 9 was the Fimbul feedzone profile (removed before release)
+    MULTIPLE_PARALLEL_FRACTURES_NUMERICAL = 10, "Multiple Parallel Fractures (Gringarten with Variable Heat Capacity)"
 
     @staticmethod
     def get_reservoir_model_from_input_string(input_string: str):
@@ -173,6 +208,125 @@ class ReservoirModel(GeophiresInputEnum):
         else:
             # No suffix is present
             return f'{val_str} Model'
+
+
+class ProductionWellboreModel(GeophiresInputEnum):
+    """
+    How the state of the geofluid at the production wellhead is determined.
+
+    Note that, unlike ReservoirModel.MULTIPLE_PARALLEL_FRACTURES ("... (Gringarten)"), the values carry no citation:
+    the raw value is matched in Model.__init__, so it is an API string rather than display text. Citations belong in
+    the tooltip and the documentation.
+    """
+
+    CONSTANT_TEMPERATURE_DROP = 0, 'Constant Temperature Drop'
+    RAMEY = 1, 'Ramey'
+    COUPLED_WELLBORE = 2, 'Coupled Wellbore'
+
+    @staticmethod
+    def from_input_string(input_string: str):
+        """
+        :rtype: ProductionWellboreModel
+        """
+
+        for member in __class__:
+            if input_string == str(member.int_value):
+                return member
+
+        raise ValueError(f'Unknown Production Wellbore Model input value: {input_string}')
+
+    @staticmethod
+    def from_int(int_val):
+        for member in __class__:
+            if member.int_value == int_val:
+                return member
+
+    @property
+    def display_name(self) -> str:
+        """Returns a formatted string for display purposes. Format: "<value> Model"."""
+        return f'{self.value} Model'
+
+
+class RedrillingTriggerTemperature(GeophiresInputEnum):
+    """
+    Which history the thermal-drawdown redrilling trigger (Maximum Drawdown) is measured on.
+    """
+
+    PRODUCED = 0, 'Produced Temperature'
+    RESERVOIR = 1, 'Reservoir Output Temperature'
+    RESERVOIR_HEAT = 2, 'Reservoir Output Heat per Kilogram'
+
+    @staticmethod
+    def from_input_string(input_string: str):
+        """
+        :rtype: RedrillingTriggerTemperature
+        """
+
+        for member in __class__:
+            if input_string == str(member.int_value):
+                return member
+
+        raise ValueError(f'Unknown Redrilling Trigger Temperature input value: {input_string}')
+
+    @staticmethod
+    def from_int(int_val):
+        for member in __class__:
+            if member.int_value == int_val:
+                return member
+
+
+class CoupledWellborePumpPolicy(GeophiresNamedInputEnum):
+    """
+    When the coupled wellbore model puts a downhole pump in a production well. The values are superhot-wellbore's pump
+    modes.
+    """
+
+    NEVER = 1, 'never'
+    AUTO = 2, 'auto'
+    ALWAYS = 3, 'always'
+
+
+class CoupledWellborePumpEnvelope(GeophiresNamedInputEnum):
+    """
+    What the coupled wellbore model does with a production pump outside its depth and intake temperature limits. The
+    values are superhot-wellbore's pump envelope policies.
+    """
+
+    FLAG = 1, 'flag'
+    ENFORCE = 2, 'enforce'
+    OMIT = 3, 'omit'
+
+
+class CoupledWellboreInflowPropertyModel(GeophiresNamedInputEnum):
+    """
+    The fluid state at which the coupled wellbore model evaluates density and viscosity in its radial Darcy inflow. The
+    values are superhot-wellbore's inflow property models, with hyphens in place of its underscores.
+    """
+
+    PSEUDO_PRESSURE = 1, 'pseudo-pressure'
+    PSEUDO_PRESSURE_ISOTHERMAL = 2, 'pseudo-pressure-isothermal'
+    UPSTREAM = 3, 'upstream'
+
+
+class CoupledWellboreProductivityIndexReferenceFluid(GeophiresNamedInputEnum):
+    """
+    The fluid whose density and viscosity convert Productivity Index to the transmissivity of the coupled wellbore
+    model's Darcy inflow: the fluid a productivity index was measured or assumed for.
+    """
+
+    RESERVOIR_FLUID = 1, 'reservoir-fluid'
+    LIQUID_WATER = 2, 'liquid-water'
+
+
+class CoupledWellborePlantPolicy(GeophiresNamedInputEnum):
+    """
+    How the Coupled Wellbore Power Cycle plant (PlantType.COUPLED_WELLBORE) converts the wellhead state of each time
+    step.
+    """
+
+    CYCLE_ONLY = 1, 'cycle-only'
+    CORRELATION_FIRST = 2, 'correlation-first'
+    BEST_OUTPUT = 3, 'best-output'
 
 
 class ReservoirVolume(GeophiresInputEnum):
