@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 import uuid
+import warnings
 from pathlib import Path
 from unittest.mock import patch
 
@@ -401,7 +402,12 @@ class CoupledWellBoresTestCase(BaseTestCase):
         model = self._model(calculate=False)
         self.assertIs(model.wellbores.production_pump.value, CoupledWellborePumpPolicy.AUTO)
         self.assertIs(model.wellbores.production_pump_envelope.value, CoupledWellborePumpEnvelope.FLAG)
+        # The example names cycle-only, by its number. The default is correlation-first.
         self.assertIs(model.surfaceplant.plant_policy.value, CoupledWellborePlantPolicy.CYCLE_ONLY)
+        self.assertIs(
+            self._model(without=('Coupled Wellbore Plant Policy',), calculate=False).surfaceplant.plant_policy.value,
+            CoupledWellborePlantPolicy.CORRELATION_FIRST,
+        )
         self.assertIs(model.wellbores.inflow_property_model.value, CoupledWellboreInflowPropertyModel.PSEUDO_PRESSURE)
         self.assertIs(
             model.wellbores.productivity_index_reference_fluid.value,
@@ -541,6 +547,59 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertEqual(raised.cycle, 'flash')
         self.assertAlmostEqual(raised.whp_MPa, initial.whp_MPa, delta=1e-9)
         self.assertAlmostEqual(raised.power_MWe / initial.power_MWe, 1.22, delta=0.01)
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_no_fixed_power_cycle_pressure_suits_every_wellhead(self):
+        """
+        Why the two power cycle pressures are 1 MPa by default (documentation, 2.4 and R10). With both at 4 MPa the
+        cycle makes more from a steam-rich or supercritical wellhead at high pressure, less from a wet wellhead or
+        from superheated steam at low pressure, and nothing from a two-phase wellhead below 4 MPa. The flash cycle's
+        turbine exhaust is at the package's minimum steam quality with the separator near 1 MPa.
+        """
+        from superhot_wellbore.power_cycle import DEFAULT_POWER_PARAMS, power_cycle_analysis
+
+        def _enthalpy_MJkg(pressure_MPa: float, **state) -> float:
+            ((name, value),) = state.items()
+            return CP.PropsSI('H', 'P', pressure_MPa * 1e6, name, value, 'Water') / 1e6
+
+        def _cycle(whp_MPa: float, h_MJkg: float, cycle_pressure_MPa: float) -> dict:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', RuntimeWarning)
+                return power_cycle_analysis(
+                    {'mass_flow_kgs': 1.0, 'whp_MPa': whp_MPa, 'h_surface_MJkg': h_MJkg},
+                    {'P_flash_MPa': cycle_pressure_MPa, 'P_wf_MPa': cycle_pressure_MPa, 'T_reject_C': 50.0},
+                )
+
+        def _gain(whp_MPa: float, **state) -> float:
+            h_MJkg = _enthalpy_MJkg(whp_MPa, **state)
+            return _cycle(whp_MPa, h_MJkg, 4.0)['power_MWe'] / _cycle(whp_MPa, h_MJkg, 1.0)['power_MWe'] - 1.0
+
+        # More from steam-rich and supercritical wellheads at high pressure.
+        self.assertAlmostEqual(_gain(6.0, Q=0.6), 0.12, delta=0.01)
+        self.assertAlmostEqual(_gain(10.0, Q=1.0), 0.22, delta=0.01)
+        self.assertAlmostEqual(_gain(21.2, T=389.0 + 273.15), 0.15, delta=0.01)
+        self.assertAlmostEqual(_gain(25.0, T=450.0 + 273.15), 0.17, delta=0.01)
+
+        # Less from a wet wellhead, where less steam separates at the higher pressure.
+        self.assertAlmostEqual(_gain(6.0, Q=0.1), -0.32, delta=0.01)
+
+        # Much less from superheated steam that condenses below the working fluid's boiling temperature (250 degC).
+        self.assertLess(_gain(2.0, T=300.0 + 273.15), -0.9)
+        self.assertLess(_gain(3.0, T=300.0 + 273.15), -0.9)
+
+        # Nothing from a two-phase wellhead below the flash pressure.
+        wet_3_MPa = _enthalpy_MJkg(3.0, Q=0.1)
+        self.assertGreater(_cycle(3.0, wet_3_MPa, 1.0)['power_MWe'], 0.1)
+        self.assertFalse(_cycle(3.0, wet_3_MPa, 4.0)['success'])
+
+        # The flash cycle expands saturated steam from the separator, so its exhaust depends on the separator
+        # pressure alone: at the minimum steam quality near 1 MPa, wetter above.
+        steam_10_MPa = _enthalpy_MJkg(10.0, Q=1.0)
+        minimum_exit_quality = DEFAULT_POWER_PARAMS['x_exit_min']
+        self.assertEqual(minimum_exit_quality, 0.85)
+        self.assertAlmostEqual(_cycle(10.0, steam_10_MPa, 1.0)['x_exit'], 0.853, delta=0.001)
+        self.assertLess(_cycle(10.0, steam_10_MPa, 1.25)['x_exit'], minimum_exit_quality)
+        self.assertAlmostEqual(_cycle(10.0, steam_10_MPa, 4.0)['x_exit'], 0.81, delta=0.005)
 
     @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
     def test_skin_factor(self):
@@ -1151,6 +1210,27 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertEqual(set(plant.coupled_plant_path), {'correlation_orc'})
         with self.assertRaises(RuntimeError):
             self._plant_on(model, power_MWe=float('nan'), **supercritical)
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_plant_policy_defaults_to_correlation_first(self):
+        """
+        Without a Coupled Wellbore Plant Policy the plant follows the wellhead phase. The example names cycle-only.
+        Without that line its wellhead of nearly saturated steam goes to the wet double flash, which is costed as a
+        double-flash plant and makes more electricity than the coupled-wellbore flash cycle.
+        """
+        named = self._model(_FAST_SOLVE).surfaceplant
+        self.assertIs(named.plant_policy.value, CoupledWellborePlantPolicy.CYCLE_ONLY)
+        self.assertEqual(named.coupled_plant_path_output.value, 'coupled_wellbore_flash')
+
+        default = self._model(_FAST_SOLVE, without=('Coupled Wellbore Plant Policy',)).surfaceplant
+        self.assertIs(default.plant_policy.value, CoupledWellborePlantPolicy.CORRELATION_FIRST)
+        self.assertEqual(default.coupled_plant_path_output.value, 'wet_double_flash')
+        self.assertEqual(default.coupled_cost_plant_type, PlantType.DOUBLE_FLASH)
+        self.assertAlmostEqual(
+            np.average(default.NetElectricityProduced.value) / np.average(named.NetElectricityProduced.value),
+            1.23,
+            delta=0.02,
+        )
 
     @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
     def test_cycle_only_policy_reproduces_the_coupled_wellbore_cycle(self):

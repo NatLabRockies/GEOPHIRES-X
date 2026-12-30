@@ -9,21 +9,21 @@ Electricity generation from the wellhead state computed by the coupled wellbore 
   when it is two-phase, with a two-stage turbine expansion including the Baumann wet-stage correction. Unlike the ORC
   and flash plant correlations, which are fits in temperature for liquid water, this cycle works from the enthalpy
   and pressure the well actually delivers.
-* correlation-first: the plant follows the phase of the wellhead stream at each time step. A sub-critical liquid
-  wellhead (a pumped well, or a dense self-flowing one) is served by GEOPHIRES's own liquid-water correlations: the
-  supercritical ORC fit up to Coupled Wellbore ORC Maximum Wellhead Temperature and the double-flash fit above it. A
-  sub-critical two-phase wellhead of steam quality x is served by a wet double flash: the double-flash correlation on
-  the separated liquid at the saturation temperature of the wellhead pressure plus the dry-steam turbine work of the
-  steam fraction (the coupled-wellbore cycle's two-stage turbine), which is continuous in x as x goes to 0. The
-  turbine admits the steam at the wellhead pressure up to Coupled Wellbore Wet Double Flash Maximum Admission Pressure
-  (4 MPa by default). Steam separated at a higher pressure is throttled to it; the moisture that forms is separated
-  and valued with the double-flash correlation at the admission pressure. A superheated or vapor-like supercritical
-  wellhead is served by the
-  coupled-wellbore cycle, as under cycle-only; a dense (liquid-like) supercritical wellhead, whose enthalpy is below
-  that cycle's own binary/flash selection boundary, is served by the liquid correlations at the wellhead temperature
-  like a sub-critical liquid, so that the plant is continuous across the critical pressure. The liquid-water
-  correlations are net plant fits; only the coupled-wellbore cycle and the dry-steam turbine are gross and are
-  derated by the parasitic load. The double-flash fit is evaluated no hotter than LIQUID_CORRELATION_MAX_TEMPERATURE_C.
+* correlation-first (the default): the plant follows the phase of the wellhead stream at each time step. A
+  sub-critical liquid wellhead (a pumped well, or a dense self-flowing one) is served by GEOPHIRES's own liquid-water
+  correlations: the supercritical ORC fit up to Coupled Wellbore ORC Maximum Wellhead Temperature and the double-flash
+  fit above it. A sub-critical two-phase wellhead of steam quality x is served by a wet double flash: the double-flash
+  correlation on the separated liquid at the saturation temperature of the wellhead pressure plus the dry-steam
+  turbine work of the steam fraction (the coupled-wellbore cycle's two-stage turbine), which is continuous in x as x
+  goes to 0. The turbine admits the steam at the wellhead pressure up to Coupled Wellbore Wet Double Flash Maximum
+  Admission Pressure (4 MPa by default). Steam separated at a higher pressure is throttled to it; the moisture that
+  forms is separated and valued with the double-flash correlation at the admission pressure. A superheated or
+  vapor-like supercritical wellhead is served by the coupled-wellbore cycle, as under cycle-only; a dense
+  (liquid-like) supercritical wellhead, whose enthalpy is below that cycle's own binary/flash selection boundary, is
+  served by the liquid correlations at the wellhead temperature like a sub-critical liquid, so that the plant is
+  continuous across the critical pressure. The liquid-water correlations are net plant fits; only the coupled-wellbore
+  cycle and the dry-steam turbine are gross and are derated by the parasitic load. The double-flash fit is evaluated
+  no hotter than LIQUID_CORRELATION_MAX_TEMPERATURE_C.
 * best-output: the same paths are admissible for a given wellhead state as under correlation-first, plus the
   coupled-wellbore cycle for a two-phase or saturated-vapor wellhead and both liquid correlations for a liquid one,
   and at each time step the admissible path that yields the most electricity is taken. This removes the step at the
@@ -138,7 +138,7 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
 
         self.plant_policy = self.ParameterDict[self.plant_policy.Name] = intParameter(
             'Coupled Wellbore Plant Policy',
-            DefaultValue=CoupledWellborePlantPolicy.CYCLE_ONLY.int_value,
+            DefaultValue=CoupledWellborePlantPolicy.CORRELATION_FIRST.int_value,
             AllowableRange=[it.int_value for it in CoupledWellborePlantPolicy],
             ValuesEnum=CoupledWellborePlantPolicy,
             UnitType=Units.NONE,
@@ -154,7 +154,8 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
             'cycle. best-output: per time step, the admissible path (as under correlation-first, plus the '
             'coupled-wellbore cycle for a two-phase wellhead and both liquid correlations for a liquid one, the ORC '
             'correlation above its ceiling valued at the ceiling) that yields the most electricity. The value can be '
-            'given by its name in place of its number.',
+            'given by its name in place of its number. correlation-first is the default because cycle-only does not '
+            'serve a pumped liquid wellhead: its flash cycle discards the separated liquid.',
         )
 
         self.liquid_orc_max_temperature = self.ParameterDict[self.liquid_orc_max_temperature.Name] = floatParameter(

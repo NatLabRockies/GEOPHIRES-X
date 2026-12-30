@@ -61,6 +61,7 @@ Royalty Rate Maximum, 0.035
 # *************************************************
 End-Use Option, 1, -- Electricity
 Power Plant Type, 10, -- Coupled Wellbore Power Cycle: electricity from the enthalpy and pressure of the wellhead stream with the superhot-wellbore package's binary/flash power cycle. The ORC and flash plant correlations assume liquid water and understate the energy of a superhot wellhead stream.
+Coupled Wellbore Plant Policy, 1, -- cycle-only: that power cycle at every time step. Under the default policy, correlation-first, this wellhead would be served by a wet double flash instead.
 Plant Lifetime, 30
 
 Surface Temperature, 10

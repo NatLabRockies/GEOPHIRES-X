@@ -39,7 +39,7 @@ history; the coupled model provides everything between the far field and the wel
 ## Reviewer guide
 
 **How to respond.** Comment on the pull request or send notes, citing the question IDs in section 8 (R1–R14) and the
-known-issue IDs in section 7 (K1–K24). Each question states what the model assumes now and what we would change
+known-issue IDs in section 7 (K1–K25). Each question states what the model assumes now and what we would change
 depending on the answer.
 
 **Where to focus by expertise:**
@@ -387,6 +387,19 @@ pressure where the fluid chemistry calls for isolation, as was evaluated for IDD
 A pressure is fixed over the plant lifetime. A cycle at a higher pressure gives no power once the wellhead falls below
 the flash pressure, or to within 5 K of the working fluid's boiling temperature (250 °C at 4 MPa). See K19.
 
+The default stays at 1 MPa because no fixed pressure suits every wellhead (R10). With both pressures at 4 MPa in
+place of 1 MPa, per kilogram of geofluid, the cycle makes:
+
+- 12–22 % more from steam-rich and supercritical wellheads at 6–25 MPa;
+- 32 % less from a 6 MPa wellhead at a steam quality of 0.1, where less steam separates;
+- 92–93 % less from superheated steam at 300 °C and 2–3 MPa, which condenses below the working fluid's boiling
+  temperature;
+- nothing from a two-phase or saturated wellhead below 4 MPa.
+
+Of the pressures tried between 0.3 and 8 MPa, the best is 0.3 MPa for a liquid wellhead and 8 MPa for steam at
+10 MPa and above. The flash cycle's turbine exhausts at a steam quality of 0.853 with the separator at 1 MPa, and
+below the package's minimum of 0.85 with the separator above about 1.1 MPa.
+
 **Output.** Gross turbine shaft power, with no parasitic loads and no generator losses. Utilization efficiency is
 defined as `η_u = W / (ṁ e)`:
 
@@ -483,7 +496,7 @@ a constant heat capacity is used across the peak. With other wellbore models, GE
 | Coupled Wellbore Minimum Self-Flow Wellhead Pressure | 1000 kPa | self-flow floor under `auto`; also the lowest pumped wellhead pressure |
 | Coupled Wellbore Pump NPSH Margin | 344.7 kPa | intake margin above vapor pressure; also the pumped wellhead margin |
 | Coupled Wellbore Power Cycle Parasitic Load | 0.10 | derate of the gross coupled-wellbore cycle (4) |
-| Coupled Wellbore Plant Policy | 1 (cycle-only) | 1 cycle-only / 2 correlation-first / 3 best-output (4) |
+| Coupled Wellbore Plant Policy | 2 (correlation-first) | 1 cycle-only / 2 correlation-first / 3 best-output (4) |
 | Coupled Wellbore ORC Maximum Wellhead Temperature | 245 °C | ORC/double-flash boundary for liquid wellheads (4) |
 | Coupled Wellbore Wet Double Flash Maximum Admission Pressure | 4000 kPa | highest steam turbine inlet pressure of the wet double flash (4) |
 | Coupled Wellbore Power Cycle Flash Pressure | 1000 kPa | separator pressure of the coupled-wellbore flash cycle (2.4) |
@@ -629,9 +642,8 @@ Failed states are not bridged by interpolation.
 Power Plant Type 10 requires Production Wellbore Model 2 and supports the electricity end-use only. The Coupled
 Wellbore Plant Policy chooses how each time step's wellhead state is converted:
 
-- **cycle-only** (1, the default): the coupled-wellbore power cycle (2.4) at every time step, derated by the parasitic
-  load.
-- **correlation-first** (2): the plant path follows the wellhead phase (Figure 7):
+- **cycle-only** (1): the coupled-wellbore power cycle (2.4) at every time step, derated by the parasitic load.
+- **correlation-first** (2, the default): the plant path follows the wellhead phase (Figure 7):
   - Liquid wellheads, sub-critical or dense supercritical, use GEOPHIRES's liquid-water correlations at the wellhead
     temperature: the supercritical ORC correlation up to Coupled Wellbore ORC Maximum Wellhead Temperature (245 °C),
     and the double-flash correlation above it.
@@ -651,7 +663,9 @@ The examples under each policy, as average net electricity and levelized cost, w
 | SHR-5 | 60.95 MW, 7.95 ¢/kWh (binary cycle) | as cycle-only | as cycle-only |
 | SHR-6 | −10.97 MW (flash cycle) | 43.14 MW, 23.09 ¢/kWh (ORC correlation) | as correlation-first |
 
-SHR-6's pumped liquid wellhead yields 8.7 MW in the flash cycle, less than its production pumps draw. See R11.
+SHR-6's pumped liquid wellhead yields 8.7 MW in the flash cycle, less than its production pumps draw. That is why
+correlation-first is the default (R11). SHR-4 names cycle-only in its input, and SHR-5's wellhead is served by the
+binary cycle under every policy.
 
 ![Plant path by wellhead state](_images/coupled-wellbore-plant-path-map.svg)
 
@@ -705,6 +719,7 @@ Cost for Power Plant for Electricity Generation is given.
 
 - Under correlation-first and best-output, the path that serves the most time steps sets the cost.
 - Under cycle-only, the cycle (binary or flash) that serves the most time steps does (K11).
+- A plant whose path changes over the lifetime is still costed as that one plant, and GEOPHIRES warns (K25).
 
 **With a conventional plant.** The coupled wellbore model can also feed a conventional GEOPHIRES plant (Power Plant
 Type 1–9). That plant then sees only the wellhead temperature, and its correlations assume liquid water. GEOPHIRES
@@ -719,7 +734,7 @@ warns when the plant entering temperature exceeds the critical temperature.
 | Operating point | 10 MPa target → 44.8 kg/s per well | 60 kg/s prescribed | 60 kg/s prescribed |
 | Initial wellhead | 10.11 MPa, 318 °C, 2764 kJ/kg (vapor, 41 kJ/kg superheat) | 21.2 MPa, 389 °C, 2675 kJ/kg (vapor) | 1.65 MPa, 191 °C, liquid |
 | Pump | none (self-flowing 100 %) | none | 600 m, 0.44 MW per well |
-| Plant policy / path | cycle-only / coupled-wellbore flash | cycle-only / binary | correlation-first / ORC correlation |
+| Plant policy / path | cycle-only / coupled-wellbore flash | correlation-first (default) / binary | correlation-first / ORC correlation |
 | Wells, redrilling | 5 production, 3 redrills | 2 production, 2 redrills | 12 production, 1 redrill |
 | Average net electricity | 106.83 MW | 60.95 MW | 43.14 MW |
 | LCOE | 6.34 ¢/kWh | 7.95 ¢/kWh | 23.09 ¢/kWh |
@@ -806,6 +821,7 @@ percent; **medium** matters in some regimes; **low** is a numerical or reporting
 | K22 | Coupling | _Fixed with Reservoir Model 10 (Gringarten with Variable Heat Capacity)._ The Multiple Parallel Fractures model (Gringarten) assumes a constant water heat capacity. The real one rises steeply near the pseudo-critical temperature, so the produced water starts to cool earlier, and cools more gradually, than that model predicts. For a 400 °C well at 3.7 km (31 MPa) in the CATF SHR analysis, the numerical model gives a first 1 °C of cooling after about 3 years instead of 11. At 300 °C and below the difference is small. The models with a constant heat capacity (1, 2 and 3) remain available, with a warning where they do not apply. | high |
 | K23 | Plant | _Fixed._ A time step interpolated between a supercritical and a two-phase solve has no steam quality, and the wet double flash took it as all steam. Its output could spike to nearly twice the correct value for a few time steps, and a wellfield sized on peak output then came out too small. The quality now comes from the time step's own pressure and enthalpy. | medium |
 | K24 | Power cycle | _Verified and fixed._ The binary cycle set its working-fluid flow from the energy balance and checked the approach temperature at the hot end only. Dense and supercritical geofluid then ended up colder than the working fluid inside the exchanger: at SHR-5's wellhead by 16 K where the working fluid starts to boil. The flow is now limited to keep the 5 K approach everywhere (2.4). That lowers SHR-5's gross output by 4.7 %, from 36.1 to 34.4 MW per well. A superheated wellhead below 1 MPa condenses below the working fluid's boiling temperature, so only its superheat can evaporate working fluid: 30 kg/s at 0.8 MPa and 230 °C now give 0.9 MW, where the cycle reported 17.4 MW. | medium |
+| K25 | Plant | The plant is costed once: the conventional plant of the path that serves the most time steps, sized on the peak output (4). When the wellhead changes phase over the lifetime, the path changes with it. Each time step then gets the electricity of the plant suited to it, but the second plant is not costed, and a plant that runs on both carries no premium. GEOPHIRES logs a warning. This costs nothing between the double-flash correlation and the wet double flash, which are costed as the same plant. It is optimistic between the binary cycle and a flash path, which are different plants. No example changes path. | medium |
 
 ## 8 Questions for reviewers
 
@@ -860,21 +876,27 @@ review of this page in
 - **R9 (parasitic basis).** Are GEOPHIRES's liquid-water plant correlations (Beckers, 2016) net or gross of in-plant
   parasitics such as air-cooled condenser fans and feed pumps (K9)? What derate should the gross cycle carry to be
   commensurate? The review's answer to R11 takes the two bases as commensurate; the source question stays open.
-- **R10 (cycle design).** _Partly decided:_ the flash and working-fluid pressures stay at 1 MPa by default and are
-  now inputs (2.4, K19). The review's answer: for superheated steam at 10–20 MPa a plant would expand the steam at a
-  higher admission pressure, or use a clean-steam reboiler at a higher pressure where brine chemistry or
-  non-condensable gases call for isolation, as was evaluated for IDDP-1. The 1 MPa cycle is acceptable for screening
-  as a conservative lower bound. At SHR-4's wellhead the flash converts 47 % of the exergy at 1 MPa. At 4 MPa the
-  examples make 15–22 % more electricity (2.4), with a wetter turbine exhaust. Still open: which pressure to make the
-  default, and whether it should follow the wellhead pressure as the reservoir declines.
-- **R11 (plant policy).** Which policy should be the default? It is still `cycle-only`.
+- **R10 (cycle design).** _Decided:_ the flash and working-fluid pressures stay at 1 MPa by default and are inputs
+  (2.4, K19). The review's answer: for superheated steam at 10–20 MPa a plant would expand the steam at a higher
+  admission pressure, or use a clean-steam reboiler at a higher pressure where brine chemistry or non-condensable
+  gases call for isolation, as was evaluated for IDDP-1. The 1 MPa cycle is acceptable for screening as a
+  conservative lower bound. At SHR-4's wellhead the flash converts 47 % of the exergy at 1 MPa. At 4 MPa the
+  examples make 15–22 % more electricity, with a wetter turbine exhaust, but wellheads that are wetter, or below
+  4 MPa, make less or nothing (2.4). A higher default would therefore fail runs that work today. _Not done:_ a
+  cycle pressure chosen for each wellhead state, or one that follows the wellhead pressure as the reservoir
+  declines. Is a pressure re-optimized over the plant lifetime a fair picture of a plant, or should the pressure
+  be chosen once, for the initial wellhead?
+- **R11 (plant policy).** _Decided:_ `correlation-first` is the default. It was `cycle-only`.
   - `cycle-only` is physically uniform but ignores GEOPHIRES's calibrated correlations.
   - `correlation-first` changes basis at the phase boundaries.
   - `best-output` removes those steps but compares gross-derated paths with net correlations.
 
   The review recommends `correlation-first` or `best-output` as the default for general use, because `cycle-only` does
   not serve pumped liquid wells such as SHR-6 (section 4), and would keep `cycle-only` for uniform thermodynamic
-  studies. _Decided:_ the wet double flash admits its steam at 4 MPa at most, as the review proposed (K10).
+  studies. `correlation-first` is chosen over `best-output` because it assigns one plant to each wellhead state.
+  `best-output` takes whichever admissible plant makes the most at each time step, and so compares gross output
+  less a derate with net correlations (R9). SHR-4 keeps `cycle-only` by naming it. _Also decided:_ the wet double
+  flash admits its steam at 4 MPa at most, as the review proposed (K10).
 - **R12 (operating strategy).** The flow rate is held for the lifetime and the wellhead pressure declines (K7). Would
   you rather hold the wellhead pressure (letting the flow decline) or re-optimize periodically? GEOPHIRES's single flow
   rate per well is the constraint.
