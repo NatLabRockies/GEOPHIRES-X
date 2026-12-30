@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import math
 import os
 import sys
 import tempfile
@@ -1480,6 +1481,116 @@ class CoupledWellBoresTestCase(BaseTestCase):
         self.assertEqual(set(plant.coupled_plant_path), {'correlation_double_flash'})
         self.assertAlmostEqual(plant.ElectricityProduced.value[0], A_df[0] * etau_df[0] * nprod * flow, delta=1e-9)
         self.assertGreater(plant.ElectricityProduced.value[0], at_ceiling)
+
+    @staticmethod
+    def _cycle_fields(whp_MPa: float, h_wellhead_MJkg: float, flow_kgs: float = 60.0) -> dict:
+        """The fields of a sub-critical vapor or two-phase time step, with the coupled-wellbore cycle's real output."""
+        from superhot_wellbore.power_cycle import power_cycle_analysis
+
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)
+            cycle = power_cycle_analysis(
+                {'mass_flow_kgs': flow_kgs, 'whp_MPa': whp_MPa, 'h_surface_MJkg': h_wellhead_MJkg},
+                {'T_reject_C': 50.0},
+            )
+        h_g_MJkg = CP.PropsSI('H', 'P', whp_MPa * 1e6, 'Q', 1, 'Water') / 1e6
+        return {
+            'wellhead_phase': 'single_phase_vapor' if h_wellhead_MJkg >= h_g_MJkg else 'two_phase',
+            'whp_MPa': whp_MPa,
+            'T_wellhead_C': CP.PropsSI('T', 'P', whp_MPa * 1e6, 'H', h_wellhead_MJkg * 1e6, 'Water') - 273.15,
+            'h_wellhead_MJkg': h_wellhead_MJkg,
+            'wellhead_quality': float('nan'),
+            'dry_steam_work_MJkg': float('nan'),
+            'cycle': cycle['cycle'],
+            'power_MWe': cycle['power_MWe'],
+            'exergy_rate_MW': cycle.get('exergy_rate_MW', float('nan')),  # not reported by a failed cycle
+        }
+
+    def _plant_on_two_states(self, model: Model, first: dict, last: dict, last_steps: int):
+        profile = _synthetic_profile(model.reserv.timevector.value, **first)
+        for timestep in profile.timesteps[-last_steps:]:
+            for name, value in last.items():
+                setattr(timestep, name, value)
+        return self._plant_on_profile(model, profile)
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_best_output_policy_serves_slightly_superheated_steam_with_the_flash_plant(self):
+        """
+        K26: a well whose steam is 75 kJ/kg above saturation when fresh and two-phase once it has cooled, as in the
+        CATF SHR analysis at 450 degC and 107 degC/km. The wet double flash makes more than the binary cycle from both,
+        so best-output has one plant where correlation-first has two.
+        """
+        fresh, cooled = self._cycle_fields(16.28, 2.647), self._cycle_fields(17.0, 2.456)
+        self.assertEqual((fresh['cycle'], cooled['cycle']), ('binary', 'flash'))
+        self.assertEqual((fresh['wellhead_phase'], cooled['wellhead_phase']), ('single_phase_vapor', 'two_phase'))
+
+        plant = self._plant_on_two_states(self._plant_model(), fresh, cooled, last_steps=3)
+        self.assertEqual(set(plant.coupled_plant_path), {'coupled_wellbore_binary', 'wet_double_flash'})
+        self.assertEqual(
+            [plant_type for plant_type, _, _ in plant.coupled_cost_plants],
+            [PlantType.SUPER_CRITICAL_ORC, PlantType.DOUBLE_FLASH],
+        )
+        binary_MW = plant.ElectricityProduced.value[0]
+
+        model = self._plant_model(policy='best-output')
+        plant = self._plant_on_two_states(model, fresh, cooled, last_steps=3)
+        self.assertEqual(set(plant.coupled_plant_path), {'wet_double_flash'})
+        self.assertEqual([plant_type for plant_type, _, _ in plant.coupled_cost_plants], [PlantType.DOUBLE_FLASH])
+        # The superheat is not used: the output is that of saturated steam at the wellhead pressure.
+        steam_work_MJkg = SurfacePlantCoupledWellbore._throttled_steam_work_MJkg(
+            16.28, 4.0, model.surfaceplant.ambient_temperature.value, 1.0 - model.surfaceplant.parasitic_load.value
+        )
+        flash_MW = plant.ElectricityProduced.value[0]
+        self.assertAlmostEqual(flash_MW, model.wellbores.nprod.value * 60.0 * steam_work_MJkg, delta=1e-9)
+        self.assertGreater(flash_MW, 1.05 * binary_MW)
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_best_output_policy_chooses_one_plant_for_all_superheated_steam(self):
+        """
+        K26: example_SHR-5's wellhead. The binary cycle makes more from the fresh well's steam and the wet double flash
+        slightly more from the steam just before a redrilling. Changing plant for those time steps would cost a second
+        plant, so the binary cycle, which makes more over the plant lifetime, keeps them.
+        """
+        fresh, cooled = self._cycle_fields(21.23, 2.675), self._cycle_fields(20.90, 2.545)
+        model = self._plant_model(policy='best-output')
+        self.assertEqual(set(self._plant_on(model, **fresh).coupled_plant_path), {'coupled_wellbore_binary'})
+        self.assertEqual(set(self._plant_on(model, **cooled).coupled_plant_path), {'wet_double_flash'})
+
+        plant = self._plant_on_two_states(model, fresh, cooled, last_steps=3)
+        self.assertEqual(set(plant.coupled_plant_path), {'coupled_wellbore_binary'})
+        self.assertEqual([plant_type for plant_type, _, _ in plant.coupled_cost_plants], [PlantType.SUPER_CRITICAL_ORC])
+
+        # A time step that the chosen plant cannot serve keeps the other one.
+        failed = {**cooled, 'power_MWe': float('nan'), 'exergy_rate_MW': float('nan')}
+        plant = self._plant_on_two_states(model, fresh, failed, last_steps=1)
+        self.assertEqual(set(plant.coupled_plant_path[:-1]), {'coupled_wellbore_binary'})
+        self.assertEqual(plant.coupled_plant_path[-1], 'wet_double_flash')
+
+        # Above the critical pressure there is no saturated steam to separate: the coupled-wellbore cycle only.
+        plant = self._plant_on(
+            model,
+            wellhead_phase='supercritical',
+            whp_MPa=22.5,
+            T_wellhead_C=390.0,
+            h_wellhead_MJkg=2.55,
+            cycle='binary',
+            power_MWe=1.0,
+        )
+        self.assertEqual(set(plant.coupled_plant_path), {'coupled_wellbore_binary'})
+
+    @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
+    def test_best_output_policy_serves_superheated_steam_too_cold_for_the_binary_cycle(self):
+        """K20: superheated steam below about 0.68 MPa cannot boil the binary cycle's working fluid at 1 MPa."""
+        whp_MPa = 0.5
+        too_cold = self._cycle_fields(whp_MPa, CP.PropsSI('H', 'P', whp_MPa * 1e6, 'Q', 1, 'Water') / 1e6 + 0.055)
+        self.assertEqual(too_cold['cycle'], 'binary')
+        self.assertTrue(math.isnan(too_cold['power_MWe']))
+
+        with self.assertRaises(RuntimeError):
+            self._plant_on(self._plant_model(), **too_cold)
+        plant = self._plant_on(self._plant_model(policy='best-output'), **too_cold)
+        self.assertEqual(set(plant.coupled_plant_path), {'wet_double_flash'})
+        self.assertGreater(plant.ElectricityProduced.value[0], 0.0)
 
     @unittest.skipUnless(SUPERHOT_WELLBORE_AVAILABLE, 'superhot-wellbore is not installed')
     def test_correlation_input_is_clamped_to_the_fit_domain(self):

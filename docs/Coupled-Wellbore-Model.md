@@ -39,7 +39,7 @@ history; the coupled model provides everything between the far field and the wel
 ## Reviewer guide
 
 **How to respond.** Comment on the pull request or send notes, citing the question IDs in section 8 (R1–R14) and the
-known-issue IDs in section 7 (K1–K25). Each question states what the model assumes now and what we would change
+known-issue IDs in section 7 (K1–K26). Each question states what the model assumes now and what we would change
 depending on the answer.
 
 **Where to focus by expertise:**
@@ -656,6 +656,12 @@ Wellbore Plant Policy chooses how each time step's wellhead state is converted:
   - Liquid wellheads may use either correlation. Above its ceiling the ORC correlation is valued at the ceiling: a
     plant designed for 245 °C still makes its design output from hotter brine.
   - Two-phase wellheads may also use the coupled-wellbore flash cycle.
+  - Superheated wellheads below the critical pressure may also use the wet double flash. It values their steam as
+    saturated steam at the wellhead pressure, so the superheat is not used. It makes more than the binary cycle up to
+    220–290 kJ/kg of superheat at 4–20 MPa.
+  - Which plant takes the superheated steam is decided once for the lifetime, by the electricity each would make from
+    all of it. Decided at each time step, SHR-5 would change plant for the last months before each redrilling, for 0.2 %
+    more electricity and the cost of a second plant (K26).
 
 The examples under each policy, as average net electricity and levelized cost, with the plant path that serves them:
 
@@ -681,7 +687,8 @@ The boundaries are:_
 - _the 245 °C ORC ceiling._
 
 _Cycle-only uses the coupled-wellbore cycle everywhere: binary to the right of the +50 kJ/kg line and of 2084 kJ/kg,
-flash elsewhere._
+flash elsewhere. Hatching marks what best-output admits as well: the coupled-wellbore flash cycle for two-phase
+wellheads, and the wet double flash for superheated ones below the critical pressure._
 
 | Plant path | Electricity per time step | Gross or net | Costed as |
 |---|---|---|---|
@@ -829,6 +836,7 @@ percent; **medium** matters in some regimes; **low** is a numerical or reporting
 | K23 | Plant | _Fixed._ A time step interpolated between a supercritical and a two-phase solve has no steam quality, and the wet double flash took it as all steam. Its output could spike to nearly twice the correct value for a few time steps, and a wellfield sized on peak output then came out too small. The quality now comes from the time step's own pressure and enthalpy. | medium |
 | K24 | Power cycle | _Verified and fixed._ The binary cycle set its working-fluid flow from the energy balance and checked the approach temperature at the hot end only. Dense and supercritical geofluid then ended up colder than the working fluid inside the exchanger: at SHR-5's wellhead by 16 K where the working fluid starts to boil. The flow is now limited to keep the 5 K approach everywhere (2.4). That lowers SHR-5's gross output by 4.7 %, from 36.1 to 34.4 MW per well. A superheated wellhead below 1 MPa condenses below the working fluid's boiling temperature, so only its superheat can evaporate working fluid: 30 kg/s at 0.8 MPa and 230 °C now give 0.9 MW, where the cycle reported 17.4 MW. | medium |
 | K25 | Plant | _Fixed._ The plant was costed once, as the conventional plant of the path that serves the most time steps. A run whose wellhead changed phase over the lifetime changed plant path with it, took each time step's electricity from the plant suited to it, and paid for one plant. Every plant type a run uses is now costed in full, sized on the peak output of the time steps it serves (4). A change between the double-flash correlation and the wet double flash adds no cost, because they are one plant type. No example changes plant type. _Not done:_ a plant chosen once for the lifetime, with the other time steps at its off-design output. | medium |
+| K26 | Plant | _Fixed._ Under best-output, a wellhead more than 50 kJ/kg above saturation could only go to the binary cycle, although the wet double flash makes more from slightly superheated steam. In the CATF SHR analysis, a 450 °C well at 107 °C/km delivers steam at 16.3 MPa, 75 kJ/kg above saturation, and turns two-phase as it cools. Its plant changed from the binary cycle to the wet double flash before each redrilling, and the run paid for both (K25). The wet double flash is now admissible for superheated steam below the critical pressure, and one plant takes all of the lifetime's superheated steam (4). That plant is a double flash throughout, and makes 9 % more from the fresh well. The examples are unchanged. _Not done:_ correlation-first still sends superheated steam to the binary cycle. | medium |
 
 ## 8 Questions for reviewers
 

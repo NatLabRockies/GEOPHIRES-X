@@ -1178,6 +1178,16 @@ def plant_path_map_figure() -> Path:
         hatch='////',
         linewidth=0,
     )
+    # ...and for superheated steam below the critical pressure
+    ax.fill_betweenx(
+        P_sub,
+        hg + SUPERHEAT_MARGIN_KJ_PER_KG,
+        h_max,
+        facecolor='none',
+        edgecolor='#f2a7c6',
+        hatch='////',
+        linewidth=0,
+    )
 
     # saturation envelope, critical point, boundaries
     ax.plot(hf, P_sub, color='#334e68', lw=1.4)
@@ -1230,13 +1240,22 @@ def plant_path_map_figure() -> Path:
     ax.text(1330, 11.0, 'correlation_\ndouble_flash', **label)
     ax.text(1400, 30.0, 'dense supercritical:\nliquid correlations', **label)
     ax.text(1800, 1.2, 'wet_double_flash\n(two-phase or saturated vapor)', bbox=box, **label)
-    ax.text(3020, 1.0, 'coupled_wellbore_\nbinary (superheated)', **label)
+    ax.text(3130, 1.2, 'coupled_wellbore_\nbinary (superheated)', bbox=box, **{**label, 'fontsize': 8})
     ax.text(2790, 42.0, 'vapor-like supercritical:\ncoupled_wellbore_binary', **label)
     ax.text(
         1800,
         0.5,
         'hatched: best-output also admits coupled_wellbore_flash',
         fontsize=7.5,
+        ha='center',
+        color='#9d174d',
+        bbox=box,
+    )
+    ax.text(
+        3130,
+        0.5,
+        'hatched: best-output also\nadmits wet_double_flash',
+        fontsize=7,
         ha='center',
         color='#9d174d',
         bbox=box,

@@ -25,10 +25,17 @@ Electricity generation from the wellhead state computed by the coupled wellbore 
   cycle and the dry-steam turbine are gross and are derated by the parasitic load. The double-flash fit is evaluated
   no hotter than LIQUID_CORRELATION_MAX_TEMPERATURE_C.
 * best-output: the same paths are admissible for a given wellhead state as under correlation-first, plus the
-  coupled-wellbore cycle for a two-phase or saturated-vapor wellhead and both liquid correlations for a liquid one,
-  and at each time step the admissible path that yields the most electricity is taken. This removes the step at the
-  phase label (a pumped liquid wellhead and the two-phase wellhead of the same well are no longer valued on different
-  bases by fiat), at the price of comparing the gross-derated coupled-wellbore paths against the net correlations.
+  coupled-wellbore cycle for a two-phase or saturated-vapor wellhead, the wet double flash for a sub-critical
+  superheated one and both liquid correlations for a liquid one, and at each time step the admissible path that yields
+  the most electricity is taken. This removes the step at the phase label (a pumped liquid wellhead and the two-phase
+  wellhead of the same well are no longer valued on different bases by fiat), at the price of comparing the
+  gross-derated coupled-wellbore paths against the net correlations.
+  Which plant takes the superheated steam is decided once for the plant lifetime, by the electricity that the wet
+  double flash and the coupled-wellbore cycle would each make from all of it: near the output at which the two are
+  equal, a choice at each time step would change plant for the last months before a redrilling, for a fraction of a
+  percent more electricity and the cost of a second plant. The wet double flash values superheated steam as saturated
+  steam at the wellhead pressure. Its superheat is not used, so the binary cycle keeps the wells with much of it. A
+  well that delivers slightly superheated steam and cools into the two-phase region has one flash plant throughout.
   A liquid wellhead hotter than Coupled Wellbore ORC Maximum Wellhead Temperature stays admissible to the ORC
   correlation, valued at that temperature: a plant designed for the ceiling makes at least its design output from
   hotter brine, and the enthalpy above the ceiling is simply not converted. The double-flash correlation takes over
@@ -160,8 +167,10 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
             'Wet Double Flash Maximum Admission Pressure), a dense supercritical wellhead by the '
             'liquid correlations and a superheated or vapor-like supercritical wellhead by the coupled-wellbore '
             'cycle. best-output: per time step, the admissible path (as under correlation-first, plus the '
-            'coupled-wellbore cycle for a two-phase wellhead and both liquid correlations for a liquid one, the ORC '
-            'correlation above its ceiling valued at the ceiling) that yields the most electricity. The value can be '
+            'coupled-wellbore cycle for a two-phase wellhead, the wet double flash for a sub-critical superheated one '
+            '(valued as saturated steam) and both liquid correlations for a liquid one, the ORC correlation above its '
+            'ceiling valued at the ceiling) that yields the most electricity; which plant takes superheated steam is '
+            'decided once for the plant lifetime, by the electricity from all of it. The value can be '
             'given by its name in place of its number. correlation-first is the default because cycle-only does not '
             'serve a pumped liquid wellhead: its flash cycle discards the separated liquid.',
         )
@@ -434,9 +443,8 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
             np.minimum(T_wellhead_C, LIQUID_CORRELATION_MAX_TEMPERATURE_C), T_ambient, PlantType.DOUBLE_FLASH
         )
 
-        electricity_MW = np.zeros(n)
-        availability = np.zeros(n)
-        paths = []
+        evaluated_by_step = []
+        reasons_by_step = []
         for i, ts in enumerate(timesteps):
             candidates = self._candidate_paths(ts, orc_max_T) if best_output else [self._plant_path(ts, orc_max_T)]
             evaluated = []
@@ -449,6 +457,16 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
                     reasons.append(f'{path}: {result}')
                 else:
                     evaluated.append((path, *result))
+            evaluated_by_step.append(evaluated)
+            reasons_by_step.append(reasons)
+
+        if best_output:
+            self._keep_one_plant_for_superheated_steam(timesteps, evaluated_by_step)
+
+        electricity_MW = np.zeros(n)
+        availability = np.zeros(n)
+        paths = []
+        for i, (ts, evaluated, reasons) in enumerate(zip(timesteps, evaluated_by_step, reasons_by_step)):
             if not evaluated:
                 raise RuntimeError(
                     f'No plant path could serve the wellhead at t = {ts.time_yr:.2f} yr ({float(ts.whp_MPa):.2f} MPa, '
@@ -503,6 +521,7 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
         # wet double flash: the double-flash correlation on the separated liquid at the saturation temperature of the
         # wellhead pressure, plus the dry-steam turbine work of the steam fraction, admitted at no more than Coupled
         # Wellbore Wet Double Flash Maximum Admission Pressure (_throttled_steam_work_MJkg).
+        # A superheated wellhead (best-output only) is valued as saturated steam at the wellhead pressure.
         # TODO: the exhaust is still wetter than the x >= 0.85 of geothermal practice: 0.81 for saturated steam admitted
         # at 4 MPa (0.78-0.67 from 7-20 MPa without the limit). See also the PLANT_PATH_COST_TYPES TODO.
         quality = float(ts.wellhead_quality)
@@ -571,9 +590,9 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
         The plant paths admissible for the wellhead state of one time step, for the best-output policy: a liquid
         wellhead (including a dense supercritical one) can go to the ORC correlation, valued at no more than its
         ceiling temperature (a plant designed for the ceiling fed hotter brine; the enthalpy above it is not
-        converted), and to the double-flash correlation; a two-phase or saturated-vapor wellhead to the wet double
-        flash or the coupled-wellbore flash cycle; a superheated or vapor-like supercritical wellhead only to the
-        coupled-wellbore cycle.
+        converted), and to the double-flash correlation; any other sub-critical wellhead (two-phase, saturated vapor or
+        superheated vapor) to the wet double flash or the coupled-wellbore cycle; a vapor-like supercritical wellhead,
+        which has no saturated steam to separate, only to the coupled-wellbore cycle.
         """
         phase = ts.wellhead_phase
         whp_MPa = float(ts.whp_MPa)
@@ -585,11 +604,45 @@ class SurfacePlantCoupledWellbore(SurfacePlant):
             return [cycle_path]
         if phase == 'supercritical' or whp_MPa >= WATER_CRITICAL_PRESSURE_MPA:
             return liquid_paths if self._is_dense_supercritical(whp_MPa, float(ts.h_wellhead_MJkg)) else [cycle_path]
-        if phase == 'single_phase_vapor':
-            return [cycle_path] if self._is_superheated(ts) else ['wet_double_flash', cycle_path]
         if phase == 'single_phase_liquid':
             return liquid_paths
         return ['wet_double_flash', cycle_path]
+
+    def _keep_one_plant_for_superheated_steam(self, timesteps: list, evaluated_by_step: list) -> None:
+        """
+        Leave each superheated time step, for the best-output policy, only the plant that makes more electricity from
+        all of the plant lifetime's superheated steam: the wet double flash or the coupled-wellbore cycle (see the
+        module docstring). A time step that this plant cannot serve keeps the other one.
+
+        :param evaluated_by_step: (path, electricity [MW], availability [MJ/kg]) of every admissible path that can serve
+            each time step; the lists of the superheated time steps are changed in place.
+        """
+        superheated = [i for i, ts in enumerate(timesteps) if self._is_subcritical_superheated(ts)]
+        flash_MW, cycle_MW = (
+            sum(
+                electricity_MW
+                for i in superheated
+                for path, electricity_MW, _ in evaluated_by_step[i]
+                if (path == 'wet_double_flash') is flash
+            )
+            for flash in (True, False)
+        )
+        for i in superheated:
+            kept = [
+                candidate
+                for candidate in evaluated_by_step[i]
+                if (candidate[0] == 'wet_double_flash') is (flash_MW > cycle_MW)
+            ]
+            if kept:
+                evaluated_by_step[i] = kept
+
+    @classmethod
+    def _is_subcritical_superheated(cls, ts) -> bool:
+        return (
+            ts.wellhead_phase == 'single_phase_vapor'
+            and float(ts.whp_MPa) < WATER_CRITICAL_PRESSURE_MPA
+            and cls._is_superheated(ts)
+        )
 
     @staticmethod
     def _is_dense_supercritical(whp_MPa: float, h_wellhead_MJkg: float) -> bool:
