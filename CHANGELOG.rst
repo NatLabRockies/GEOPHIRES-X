@@ -7,9 +7,7 @@ GEOPHIRES v3 (2023-2026)
 
 3.22
 ^^^^
-3.22: `Coupled Wellbore Model (beta) <https://github.com/softwareengineerprogrammer/GEOPHIRES/pull/189>`__ | `release <https://github.com/NREL/GEOPHIRES-X/releases/tag/v3.22.4>`__
-
-.. TODO add documentation link and update with main repo PR link
+3.22: `Coupled Wellbore Model (beta) <https://github.com/NatLabRockies/GEOPHIRES-X/pull/566>`__ | documentation: `Coupled Wellbore Model <https://softwareengineerprogrammer.github.io/GEOPHIRES/Coupled-Wellbore-Model.html>`__; `Gringarten Reservoir Model with Variable Heat Capacity <https://softwareengineerprogrammer.github.io/GEOPHIRES/Gringarten-Variable-Heat-Capacity-Reservoir-Model.html>`__ | `release <https://github.com/NREL/GEOPHIRES-X/releases/tag/v3.22.4>`__
 
 3.21
 ^^^^
