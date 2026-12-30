@@ -20,7 +20,7 @@ coupled_wellbore_requirements = [
 
 setup(
     name='geophires-x',
-    version='3.22.4',
+    version='3.22.5',
     license='MIT',
     description='GEOPHIRES is a free and open-source geothermal techno-economic simulator.',
     long_description='{}\n{}'.format(
