@@ -5,6 +5,12 @@ Changelog
 GEOPHIRES v3 (2023-2026)
 ------------------------
 
+3.22
+^^^^
+3.22: `Coupled Wellbore Model (beta) <https://github.com/softwareengineerprogrammer/GEOPHIRES/pull/189>`__ | `release <https://github.com/NREL/GEOPHIRES-X/releases/tag/v3.22.3>`__
+
+.. TODO add documentation link and update with main repo PR link
+
 3.21
 ^^^^
 
