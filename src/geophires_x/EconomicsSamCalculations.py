@@ -14,6 +14,7 @@ from geophires_x.EconomicsUtils import (
     total_capex_parameter_output_parameter,
     royalty_cost_output_parameter,
     after_tax_irr_parameter,
+    after_tax_mirr_parameter,
     nominal_discount_rate_parameter,
     wacc_output_parameter,
     moic_parameter,
@@ -73,6 +74,7 @@ class SamEconomicsCalculations:
     )
 
     after_tax_irr: OutputParameter = field(default_factory=after_tax_irr_parameter)
+    after_tax_mirr: OutputParameter = field(default_factory=after_tax_mirr_parameter)
     nominal_discount_rate: OutputParameter = field(default_factory=nominal_discount_rate_parameter)
     wacc: OutputParameter = field(default_factory=wacc_output_parameter)
     moic: OutputParameter = field(default_factory=moic_parameter)

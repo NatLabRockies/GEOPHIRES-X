@@ -4,10 +4,10 @@
 
 Simulation Metadata
 ----------------------
- GEOPHIRES Version: 3.22.2
- Simulation Date: 2026-12-24
- Simulation Time:  09:28
- Calculation Time:      9.485 sec
+ GEOPHIRES Version: 3.22.5
+ Simulation Date: 2026-12-31
+ Simulation Time:  11:05
+ Calculation Time:     13.479 sec
 
                            ***SUMMARY OF RESULTS***
 
@@ -35,6 +35,7 @@ Simulation Metadata
       Capacity factor:                                       90.0 %
       Project NPV:                                          49.27 MUSD
       After-tax IRR:                                        33.68 %
+      After-tax MIRR:                                       15.68 %
       Project VIR=PI=PIR:                                    1.68
       Project MOIC:                                          3.20
       Project Payback Period:                                       3.89 yr
