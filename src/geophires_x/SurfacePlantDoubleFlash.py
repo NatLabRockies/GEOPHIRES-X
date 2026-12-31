@@ -1,7 +1,8 @@
 from pathlib import Path
 import numpy as np
-from .OptionList import EndUseOptions
+from .OptionList import EndUseOptions, PlantType
 from .SurfacePlant import SurfacePlant
+from .SurfacePlantUtils import liquid_plant_correlation_coefficients
 import geophires_x.Model as Model
 
 
@@ -78,37 +79,12 @@ class SurfacePlantDoubleFlash(SurfacePlant):
         # Availability water
         self.Availability.value = SurfacePlant.availability_water(self, self.ambient_temperature.value, self.TenteringPP.value, self.ambient_temperature.value)
 
-        # Double flash-specific values
-        if self.ambient_temperature.value < 15.:
-            C21 = -1.200E-6
-            C11 = 1.22731E-3
-            C01 = 2.26956E-1
-            D21 = -1.42165E-6
-            D11 = 1.37050E-3
-            D01 = 1.99847E-1
-            C22 = -7.70928E-4
-            C12 = 5.02466E-1
-            C02 = 5.22091
-            D22 = -7.69455E-4
-            D12 = 5.09406E-1
-            D02 = 11.6859
-        else:
-            C21 = -1.42165E-6
-            C11 = 1.37050E-3
-            C01 = 1.99847E-1
-            D21 = -1.66771E-6
-            D11 = 1.53079E-3
-            D01 = 1.69439E-1
-            C22 = -7.69455E-4
-            C12 = 5.09406E-1
-            C02 = 11.6859
-            D22 = -7.67751E-4
-            D12 = 5.16356E-1
-            D02 = 18.0798
+        # Double flash-specific values, defined in SurfacePlantUtils
+        coefficients = liquid_plant_correlation_coefficients(PlantType.DOUBLE_FLASH, self.ambient_temperature.value)
 
         model.wellbores.Tinj.value, ReinjTemp, etau = SurfacePlant.reinjection_temperature(self, model,
                                                     self.ambient_temperature.value, self.TenteringPP.value, model.wellbores.Tinj.value,
-                                                    C01, C11, C21, D01, D11, D21, C02, C12, C22, D02, D12, D22)
+                                                    **coefficients)
 
         # calculate electricity & heat production
         self.ElectricityProduced.value, self.HeatExtracted.value, self.HeatProduced.value, HeatExtractedTowardsElectricity = \

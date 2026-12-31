@@ -54,7 +54,7 @@ class Reservoir:
         self.resoption = self.ParameterDict[self.resoption.Name] = intParameter(
             "Reservoir Model",
             DefaultValue=ReservoirModel.ANNUAL_PERCENTAGE.int_value,
-            AllowableRange=[0, 1, 2, 3, 4, 5, 6, 7, 8],
+            AllowableRange=[it.int_value for it in ReservoirModel],
             ValuesEnum=ReservoirModel,
             Required=True,
             ErrMessage="run default reservoir model (Thermal Drawdown Percentage Model)",
@@ -599,7 +599,7 @@ class Reservoir:
                         ParameterToModify.value = ReservoirVolume.from_input_string(ParameterReadIn.sValue)
 
                         if ParameterToModify.value == ReservoirVolume.RES_VOL_ONLY and ParameterToModify.value in [
-                            ReservoirModel.MULTIPLE_PARALLEL_FRACTURES, ReservoirModel.LINEAR_HEAT_SWEEP]:
+                            ReservoirModel.MULTIPLE_PARALLEL_FRACTURES, ReservoirModel.MULTIPLE_PARALLEL_FRACTURES_NUMERICAL, ReservoirModel.LINEAR_HEAT_SWEEP]:
                             ParameterToModify.value = ReservoirVolume.RES_VOL_FRAC_NUM
                             msg = ('If user-selected reservoir model is 1 or 2, then user-selected reservoir volume '
                                    'option cannot be 4 but should be 1, 2, or 3. GEOPHIRES will assume reservoir '
@@ -787,6 +787,14 @@ class Reservoir:
                 model.wellbores.Tinj.value * 0.5 + (self.Trock.value * 0.9 + model.wellbores.Tinj.value * 0.1) * 0.5,
                 pressure=self.hydrostatic_pressure()
             )
+
+            # A production wellbore model that works in enthalpy needs the reservoir to give up the same heat per
+            # kilogram as the well carries away (see CoupledWellBores).
+            wellbore_cpwater = model.wellbores.reservoir_water_heat_capacity_J_per_kg_per_K(
+                model, model.wellbores.Tinj.value + model.wellbores.tempgaininj.value
+            )
+            if wellbore_cpwater is not None:
+                self.cpwater.value = wellbore_cpwater
 
             self.rhowater.value = density_water_kg_per_m3(
                 model.wellbores.Tinj.value * 0.5 + (self.Trock.value * 0.9 + model.wellbores.Tinj.value * 0.1) * 0.5,

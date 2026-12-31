@@ -20,7 +20,7 @@ Reservoir Volume Option, 1, -- FRAC_NUM_SEP: calculate heat-in-place based on re
 Fracture Shape, 4, -- Bench design and fracture geometry in Singh et al., 2025 are given in rectangular dimensions.
 Fracture Separation, 9.8255
 Fracture Width, 305
-Fracture Height, 100
+Fracture Height, 120, -- As in example_SHR-5, which models this scenario with self-flowing wells, so that the two can be compared. Self-flowing wells stop flowing when the reservoir cools, and taller fractures delay that cooling.
 Number of Fractures per Stimulated Well, 150
 
 Number of Segments, 1

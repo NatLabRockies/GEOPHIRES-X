@@ -1,0 +1,125 @@
+# Example: Superhot Rock 5: Newberry Volcano NOAK SHR Scenario with the coupled wellbore model
+# Adapted from:
+# Super Hot EGS and the Newberry Deep Drilling Project (Cladouhos et al., 2018).
+#   https://pangea.stanford.edu/ERE/pdf/IGAstandard/SGW/2018/Cladouhos.pdf
+# and
+# Techno-Economic Viability of Next Generation Geothermal Resources Across the Temperature Spectrum:
+#   A Comparative Analysis with Superhot Rock (Pezzino, 2026).
+#   https://scientificwebservices.com/shr
+#
+# Requires the coupled-wellbore extra of the GEOPHIRES installation: see Coupled Wellbore Model (beta) in INSTALL.rst.
+
+
+# ******************** RESERVOIR ********************
+Reservoir Model, 10, -- Multiple Parallel Fractures (Gringarten with Variable Heat Capacity): the same fractures as Reservoir Model 1 (Gringarten, used in example_SHR-3), with the heat capacity of water at each temperature. At 33 MPa it peaks near 400 deg.C, which a constant heat capacity cannot represent.
+
+Reservoir Depth, 4
+Reservoir Density, 2700
+Reservoir Heat Capacity, 1000
+Reservoir Thermal Conductivity, 2.7
+
+Reservoir Volume Option, 1, -- FRAC_NUM_SEP: calculate heat-in-place based on realistic fracture geometry. Number of Fractures calculated in code.
+Fracture Shape, 4, -- Bench design and fracture geometry in Singh et al., 2025 are given in rectangular dimensions.
+Fracture Separation, 9.8255
+Fracture Width, 305
+Fracture Height, 120
+Number of Fractures per Stimulated Well, 210, -- 150 in example_SHR-3. At 450 °C each kilogram of water takes about 40% more heat from the rock than the average heat capacity of liquid water suggests, so the same fracture area would cool sooner.
+Maximum Drawdown, 0.1, -- The wellfield is redrilled when the reservoir gives up 10% less heat per kilogram of water than at the start.
+Redrilling Trigger Temperature, 2, -- Maximum Drawdown applies to the heat that each kilogram of water takes from the reservoir. Near the critical point a small drop in temperature is a large loss of heat.
+Minimum Remaining Plant Lifetime for Redrilling, 1, -- [years] No redrilling in the last year of the plant lifetime.
+
+Number of Segments, 1
+Gradient 1, 112
+Maximum Temperature, 600
+
+# ******* WELL BORES PARAMETERS *******
+# *************************************
+
+Production Wellbore Model, 2, -- Self-flowing superhot wells simulated with the superhot-wellbore package in place of Ramey's model, the productivity-index inflow model and production well pumping.
+
+Number of Production Wells, 2
+Number of Injection Wells per Production Well, 0.5
+
+Well Geometry Configuration, 4, -- L (required for lateral costing)
+Number of Multilateral Sections per Vertical Section, 1
+Nonvertical Length per Multilateral Section, 2063, -- 210 fractures at the fracture separation
+
+# Production Wellhead Pressure, 325 psi
+
+Production Well Diameter, 8.535, -- Inner diameter of 9⅝ inch casing size, the next standard casing size up from 7 inches, implied by announcement of “increasing casing diameter” (Fervo Energy, 2025).
+Injection Well Diameter, 8.535
+
+Injectivity Index, 2.185875, -- Derated 27.5% from NREL 2024b ATB conservative scenario
+Productivity Index, 1.80815, -- Derated 27.5% from NREL 2024b ATB conservative scenario
+
+Injection Temperature, 50
+Injection Wellbore Temperature Gain, 3
+
+Production Flow Rate per Well, 60
+
+# ******************** SURFACE & PLANT ********************
+End-Use Option, 1, -- Electricity
+Power Plant Type, 10, -- Coupled Wellbore Power Cycle
+
+Water Loss Fraction, 0.2375, -- Average of 14.5-33% range (Clark et al., 2010)
+# Range given in Clark et al., 2010: https://www.energy.gov/eere/geothermal/articles/water-use-development-and-operations-geothermal-power-plants-0
+
+Ambient Temperature, 2, -- Estimated temperature near Newberry Volcano
+Surface Temperature, 2
+
+Plant Lifetime, 25
+Circulation Pump Efficiency, 0.80
+Plant Outlet Pressure, 1 atm
+Utilization Factor, .9
+
+Construction Years, 3, -- Matches Fervo_Project_Cape-6
+Construction CAPEX Schedule, 0.0258, 0.256, 0.7182, -- Derived from Fervo_Project_Cape-6
+
+Project Latitude, 43.812139, -- Newberry National Volcanic Monument
+Project Longitude, -121.281671, -- Newberry National Volcanic Monument
+
+# ******************** ECONOMICS ********************
+Economic Model, 5, -- SAM Single Owner PPA
+
+Starting Electricity Sale Price, 0.095, -- Upper end of ranges given in NREL Annual Technology Baseline (ATB) (NREL, 2024)
+# NREL ATB: https://atb.nrel.gov/electricity/2024/geothermal
+Electricity Escalation Rate Per Year, 0.00057, -- Conservatively calibrated to escalate to 10 cents/kWh at Year 11 (as opposed to calibrating to inflation which would escalate more quickly)
+Electricity Escalation Start Year, 1
+Ending Electricity Sale Price, 0.15
+
+Discount Rate, 0.105
+Fraction of Investment in Bonds, .7, -- https://www.linkedin.com/pulse/fervo-energy-technology-day-2024-entering-geothermal-decade-matson-n4stc/ suggests a long-term target of 85% debt; the value we use may be calibrated towards this in the future.
+Inflated Bond Interest Rate, .07, -- 2024b ATB (NREL)
+
+Inflated Bond Interest Rate During Construction, 0.105, -- Higher than interest rate during normal operation to account for increased risk of default prior to COD
+Bond Financing Start Year, -2 yr, -- Equity-only for first 2 construction years (ATB)
+
+Inflation Rate, .027, -- US inflation as of December 2025.
+
+Combined Income Tax Rate, 0.2700, -- Estimated effective combined federal and Oregon state income tax rate
+Property Tax Rate, 0.0081, -- Estimated effective Oregon property tax rate
+Investment Tax Credit Rate, 0.3
+
+Reservoir Stimulation Capital Cost per Fracture Surface Area, 0.874, -- Derived from the GEOPHIRES Cape Station case study's baseline stimulation cost of $4.0M, which is calibrated from high-intensity U.S. shale well analogues (~$39k/frac stage for 102 stages). This is a pre-contingency value and excludes EGS-specific cost premiums such as ceramic proppant and HPHT hardware.
+Reservoir Stimulation Capital Cost per Production Well, -1, -- Indicates both production and injection wells are stimulated. (See Reservoir Stimulation Capital Cost per Fracture Surface Area.)
+Reservoir Stimulation Capital Cost Adjustment Factor, 1.82
+
+Field Gathering System Capital Cost Adjustment Factor, 0.339, -- Gathering costs represent 2% of facilities CAPEX per https://www.linkedin.com/pulse/fervo-energy-technology-day-2024-entering-geothermal-decade-matson-n4stc/
+
+Well Drilling Cost Correlation, 16
+Well Drilling and Completion Capital Cost Adjustment Factor, 1.82
+
+All-in Nonvertical Drilling Costs, 4400, -- https://gtp.scientificwebservices.com/drilling-cost-calculator/
+
+Capital Cost for Power Plant for Electricity Generation, 2280
+
+Wellfield O&M Cost Adjustment Factor, 1.1, -- approximately calibrated with SHR-3 Total O&M = $6.5M
+Surface Plant O&M Cost Adjustment Factor, 1.1, -- approximately calibrated with SHR-3 Total O&M = $6.5M
+
+# ******************** OTHER ********************
+Time steps per year, 12
+
+Do Carbon Price Calculations, True
+Units:Total Saved Carbon Production, kilotonne
+
+Print Output to Console, 0

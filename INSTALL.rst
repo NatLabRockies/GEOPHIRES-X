@@ -79,6 +79,22 @@ To update the editable installation with the latest GEOPHIRES version::
     pip install -e .
 
 
+Coupled Wellbore Model (beta)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The `Coupled Wellbore Model <https://softwareengineerprogrammer.github.io/GEOPHIRES/Coupled-Wellbore-Model.html>`__
+(Production Wellbore Model 2 and Power Plant Type 10) requires the ``coupled-wellbore`` extra, which is not installed by default.
+
+In an editable installation::
+
+    cd geophires-x
+    pip install -e ".[coupled-wellbore]"
+
+With the pip package::
+
+    pip install "geophires-x[coupled-wellbore] @ git+https://github.com/NREL/GEOPHIRES-X"
+
+
 
 Usage
 -----
