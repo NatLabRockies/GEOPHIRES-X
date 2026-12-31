@@ -1,0 +1,464 @@
+                               *****************
+                               ***CASE REPORT***
+                               *****************
+
+Simulation Metadata
+----------------------
+ GEOPHIRES Version: 3.22.2
+ Simulation Date: 2026-12-24
+ Simulation Time:  09:28
+ Calculation Time:      9.485 sec
+
+                           ***SUMMARY OF RESULTS***
+
+      End-Use Option: Electricity
+      Average Net Electricity Production:                    60.95 MW
+      Electricity breakeven price:                            7.95 cents/kWh
+      Total CAPEX:                                          306.31 MUSD
+      Total CAPEX ($/kW):                                     4988 USD/kW
+      Number of production wells:                             2
+      Number of injection wells:                              1
+      Flowrate per production well:                          60.0 kg/sec
+      Well depth:                                             4.0 kilometer
+      Geothermal gradient:                                    112 degC/km
+      Total Avoided Carbon Emissions:                          5117.45 kilotonne
+
+
+                           ***ECONOMIC PARAMETERS***
+
+      Economic Model = SAM Single Owner PPA
+      Real Discount Rate:                                   10.50 %
+      Nominal Discount Rate:                                13.48 %
+      WACC:                                                  7.63 %
+      Investment Tax Credit:                                91.89 MUSD
+      Project lifetime:                                      25 yr
+      Capacity factor:                                       90.0 %
+      Project NPV:                                          49.27 MUSD
+      After-tax IRR:                                        33.68 %
+      Project VIR=PI=PIR:                                    1.68
+      Project MOIC:                                          3.20
+      Project Payback Period:                                       3.89 yr
+      Estimated Jobs Created:                                 131
+
+                          ***ENGINEERING PARAMETERS***
+
+      Number of Production Wells:                             2
+      Number of Injection Wells:                              1
+      Well depth:                                             4.0 kilometer
+      Water loss rate:                                       23.8 %
+      Pump efficiency:                                       80.0 %
+      Injection temperature:                                 53.0 degC
+      User-provided production well temperature drop
+      Constant production well temperature drop:              0.0 degC
+      Flowrate per production well:                          60.0 kg/sec
+      Injection well casing ID:                               8.535 in
+      Production well casing ID:                              8.535 in
+      Number of times redrilling:                             2
+      Power plant type:                                       Coupled Wellbore Power Cycle
+
+
+                         ***RESOURCE CHARACTERISTICS***
+
+      Maximum reservoir temperature:                        600.0 degC
+      Number of segments:                                     1
+      Geothermal gradient:                                       112 degC/km
+      Project location:                                     43.812139, -121.281671
+
+
+                           ***RESERVOIR PARAMETERS***
+
+      Reservoir Model = Multiple Parallel Fractures Model (Gringarten with Variable Heat Capacity)
+      Bottom-hole temperature:                              450.00 degC
+      Fracture model = Rectangular
+      Well separation: fracture height:                     120.00 meter
+      Fracture width:                                                 305.00 meter
+      Fracture area:                                      36600.00 m**2
+      Reservoir volume calculated with fracture separation and number of fractures as input
+      Number of fractures:                                    630
+      Fracture separation:                                    9.83 meter
+      Reservoir volume:                               226196766 m**3
+      Reservoir hydrostatic pressure:                         32591.45 kPa
+      Plant outlet pressure:                                101.33 kPa
+      Injectivity Index:                                      2.19 kg/sec/bar
+      Reservoir density:                                   2700.00 kg/m**3
+      Reservoir thermal conductivity:                         2.70 W/m/K
+      Reservoir heat capacity:                             1000.00 J/kg/K
+
+
+                           ***RESERVOIR SIMULATION RESULTS***
+
+      Maximum Production Temperature:                       388.8 degC
+      Average Production Temperature:                       387.7 degC
+      Minimum Production Temperature:                       370.6 degC
+      Initial Production Temperature:                       388.8 degC
+      Average Reservoir Heat Extraction:                    290.63 MW
+      Production Wellbore Model = Coupled Wellbore Model (beta)
+      Average Production Well Temperature Drop:              61.6 degC
+      Wellhead Fluid Phase:                                   single_phase_vapor
+      Production Well Self-Flowing Fraction:                       100.0 %
+      Initial Self-Flow Wellhead Pressure:                       21229.6 kPa
+      Average Injection Well Pump Pressure Drop:           2416.9 kPa
+
+
+                          ***CAPITAL COSTS (M$)***
+
+         Exploration costs:                                   6.21 MUSD
+         Drilling and completion costs:                      46.07 MUSD
+             Drilling and completion costs per vertical production well:         6.68 MUSD
+             Drilling and completion costs per vertical injection well:          6.68 MUSD
+             Drilling and completion costs per non-vertical section:             8.67 MUSD
+         Stimulation costs:                                  44.29 MUSD
+             Stimulation costs per well:                     14.76 MUSD
+         Surface power plant costs:                         181.66 MUSD
+         Field gathering system costs:                        0.64 MUSD
+         Total surface equipment costs:                     182.30 MUSD
+         Overnight Capital Cost:                            278.87 MUSD
+         Inflation costs during construction:                20.77 MUSD
+         Interest during construction:                        6.68 MUSD
+      Total CAPEX:                                          306.31 MUSD
+
+
+                ***OPERATING AND MAINTENANCE COSTS (M$/yr)***
+
+         Wellfield maintenance costs:                         1.16 MUSD/yr
+         Power plant maintenance costs:                       4.93 MUSD/yr
+         Water costs:                                         0.75 MUSD/yr
+         Redrilling costs:                                    7.23 MUSD/yr
+      Total operating and maintenance costs:                 14.06 MUSD/yr
+
+
+                           ***SURFACE EQUIPMENT SIMULATION RESULTS***
+
+      Initial geofluid availability:                          1.21 MW/(kg/s)
+      Wellhead Power Cycle: binary
+      Power Cycle Path: coupled_wellbore_binary
+      Power Cycle Parasitic Load:                             10.0 %
+      Maximum Total Electricity Generation:                  61.86 MW
+      Average Total Electricity Generation:                  61.39 MW
+      Minimum Total Electricity Generation:                  54.22 MW
+      Initial Total Electricity Generation:                  61.86 MW
+      Maximum Net Electricity Generation:                    61.41 MW
+      Average Net Electricity Generation:                    60.95 MW
+      Minimum Net Electricity Generation:                    53.77 MW
+      Initial Net Electricity Generation:                    61.41 MW
+      Average Annual Total Electricity Generation:          484.04 GWh
+      Average Annual Net Electricity Generation:            480.51 GWh
+      Initial pumping power/net installed power:              0.73 %
+      Average Pumping Power:                                  0.45 MW
+      Heat to Power Conversion Efficiency:                   20.97 %
+
+                            ************************************************************
+                            *  HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE  *
+                            ************************************************************
+  YEAR       THERMAL               GEOFLUID               PUMP               NET               FIRST LAW
+             DRAWDOWN             TEMPERATURE             POWER             POWER              EFFICIENCY
+                                     (degC)               (MW)              (MW)                  (%)
+   1           1.0000                388.77               0.4473           61.4109               21.0149
+   2           1.0000                388.77               0.4473           61.4109               21.0149
+   3           1.0000                388.77               0.4473           61.4109               21.0149
+   4           1.0000                388.77               0.4473           61.4109               21.0149
+   5           1.0000                388.77               0.4473           61.4109               21.0149
+   6           1.0000                388.77               0.4473           61.4109               21.0149
+   7           1.0000                388.77               0.4473           61.4109               21.0149
+   8           1.0000                388.77               0.4473           61.4108               21.0149
+   9           0.9997                388.67               0.4473           61.3776               21.0116
+  10           0.9779                380.16               0.4473           57.7926               20.6599
+  11           1.0000                388.77               0.4473           61.4109               21.0149
+  12           1.0000                388.77               0.4473           61.4109               21.0149
+  13           1.0000                388.77               0.4473           61.4109               21.0149
+  14           1.0000                388.77               0.4473           61.4109               21.0149
+  15           1.0000                388.77               0.4473           61.4109               21.0149
+  16           1.0000                388.77               0.4473           61.4109               21.0149
+  17           1.0000                388.77               0.4473           61.4109               21.0149
+  18           1.0000                388.75               0.4473           61.4053               21.0143
+  19           0.9997                388.65               0.4473           61.3721               21.0110
+  20           0.9724                378.04               0.4473           56.8991               20.5673
+  21           1.0000                388.77               0.4473           61.4109               21.0149
+  22           1.0000                388.77               0.4473           61.4109               21.0149
+  23           1.0000                388.77               0.4473           61.4109               21.0149
+  24           1.0000                388.77               0.4473           61.4109               21.0149
+  25           1.0000                388.77               0.4473           61.4109               21.0149
+
+
+                              *******************************************************************
+                              *  ANNUAL HEATING, COOLING AND/OR ELECTRICITY PRODUCTION PROFILE  *
+                              *******************************************************************
+  YEAR             ELECTRICITY                   HEAT                RESERVOIR            PERCENTAGE OF
+                    PROVIDED                   EXTRACTED            HEAT CONTENT        TOTAL HEAT MINED
+                   (GWh/year)                  (GWh/year)            (10^15 J)                 (%)
+   1                 484.2                      2303.9                234.17                   3.42
+   2                 484.2                      2303.9                225.87                   6.84
+   3                 484.2                      2303.9                217.58                  10.26
+   4                 484.2                      2303.9                209.28                  13.68
+   5                 484.2                      2303.9                200.99                  17.10
+   6                 484.2                      2303.9                192.70                  20.52
+   7                 484.2                      2303.9                184.40                  23.95
+   8                 484.0                      2303.5                176.11                  27.37
+   9                 474.4                      2270.3                167.94                  30.74
+  10                 448.4                      2180.3                160.09                  33.97
+  11                 484.2                      2303.9                151.79                  37.39
+  12                 484.2                      2303.9                143.50                  40.82
+  13                 484.2                      2303.9                135.20                  44.24
+  14                 484.2                      2303.9                126.91                  47.66
+  15                 484.2                      2303.9                118.62                  51.08
+  16                 484.2                      2303.9                110.32                  54.50
+  17                 484.2                      2303.9                102.03                  57.92
+  18                 484.0                      2303.3                 93.74                  61.34
+  19                 469.1                      2252.1                 85.63                  64.68
+  20                 453.7                      2198.8                 77.71                  67.95
+  21                 484.2                      2303.9                 69.42                  71.37
+  22                 484.2                      2303.9                 61.13                  74.79
+  23                 484.2                      2303.9                 52.83                  78.21
+  24                 484.2                      2303.9                 44.54                  81.63
+  25                 484.2                      2303.9                 36.24                  85.05
+
+                            ***************************
+                            *  SAM CASH FLOW PROFILE  *
+                            ***************************
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+                                                 	Year -2      	Year -1    	Year 0      	Year 1     	Year 2     	Year 3     	Year 4     	Year 5     	Year 6     	Year 7     	Year 8     	Year 9     	Year 10    	Year 11    	Year 12    	Year 13    	Year 14    	Year 15    	Year 16    	Year 17      	Year 18    	Year 19    	Year 20    	Year 21    	Year 22    	Year 23    	Year 24    	Year 25
+CONSTRUCTION
+Capital expenditure schedule [construction] (%)  	2.58         	25.60      	71.80
+Overnight capital expenditure [construction] ($) 	-7,194,774   	-71,390,005	-200,282,429
+plus:
+Inflation cost [construction] ($)                	-194,259     	-3,907,104 	-16,664,837
+plus:
+Royalty supplemental payments [construction] ($) 	0            	0          	0
+equals:
+Nominal capital expenditure [construction] ($)   	-7,389,033   	-75,297,109	-216,947,266
+
+Issuance of equity [construction] ($)            	2,216,710    	22,589,133 	65,084,180
+Issuance of debt [construction] ($)              	5,172,323    	52,707,976 	151,863,086
+Debt balance [construction] ($)                  	5,172,323    	58,423,393 	216,420,936
+Capitalized interest [construction] ($)          	0            	543,094    	6,134,456
+
+Installed cost [construction] ($)                	-7,389,033   	-75,840,203	-223,081,722
+After-tax net cash flow [construction] ($)       	-2,216,710   	-22,589,133	-65,084,180
+
+ENERGY
+Electricity to grid (kWh)                        	             	           	0.0         	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522	484,163,474	484,163,024	484,032,050	474,436,173	448,371,368	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522	484,163,429	484,159,311.0	483,988,482	469,141,967	453,712,901	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522
+Electricity from grid (kWh)                      	             	           	0.0         	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0          	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0
+Electricity to grid net (kWh)                    	             	           	0.0         	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522	484,163,474	484,163,024	484,032,050	474,436,173	448,371,368	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522	484,163,429	484,159,311.0	483,988,482	469,141,967	453,712,901	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522
+
+Saved Carbon Production (pound)                  	             	           	0           	454,711,487	454,711,487	454,711,487	454,711,487	454,711,487	454,711,442	454,711,020	454,588,012	445,575,860	421,096,597	454,711,487	454,711,487	454,711,487	454,711,487	454,711,487	454,711,400	454,707,532  	454,547,094	440,603,704	426,113,201	454,711,487	454,711,487	454,711,487	454,711,487	454,711,487
+
+REVENUE
+PPA price (cents/kWh)                            	             	           	0.0         	9.50       	9.50       	9.56       	9.61       	9.67       	9.73       	9.79       	9.84       	9.90       	9.96       	10.01      	10.07      	10.13      	10.18      	10.24      	10.30      	10.36        	10.41      	10.47      	10.53      	10.58      	10.64      	10.70      	10.75      	10.81
+PPA revenue ($)                                  	             	           	0           	45,995,535 	45,995,535 	46,271,508 	46,547,481 	46,823,454 	47,099,423 	47,375,352 	47,638,434 	46,964,437 	44,639,853 	48,479,293 	48,755,267 	49,031,240 	49,307,213 	49,583,186 	49,859,150 	50,134,697   	50,392,881 	49,114,472 	47,757,820 	51,239,026 	51,514,999 	51,790,972 	52,066,945 	52,342,918
+Curtailment payment revenue ($)                  	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Carbon price ($/lb)                              	             	           	0.0         	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0          	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0        	0.0
+Carbon credits revenue ($)                       	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+equals:
+Capacity payment revenue ($)                     	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Salvage value ($)                                	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	30,631,096
+Total revenue ($)                                	             	           	0           	45,995,535 	45,995,535 	46,271,508 	46,547,481 	46,823,454 	47,099,423 	47,375,352 	47,638,434 	46,964,437 	44,639,853 	48,479,293 	48,755,267 	49,031,240 	49,307,213 	49,583,186 	49,859,150 	50,134,697   	50,392,881 	49,114,472 	47,757,820 	51,239,026 	51,514,999 	51,790,972 	52,066,945 	82,974,014
+
+Property tax net assessed value ($)              	             	           	0           	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958  	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958	306,310,958
+
+OPERATING EXPENSES
+O&M fixed expense ($)                            	             	           	0           	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363   	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363 	14,060,363
+O&M production-based expense ($)                 	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+O&M capacity-based expense ($)                   	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Fuel expense ($)                                 	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Electricity purchase ($)                         	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Property tax expense ($)                         	             	           	0           	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119    	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119  	2,481,119
+Insurance expense ($)                            	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Total operating expenses ($)                     	             	           	0           	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482   	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482 	16,541,482
+
+EBITDA ($)                                       	             	           	0           	29,454,053 	29,454,053 	29,730,026 	30,005,999 	30,281,973 	30,557,941 	30,833,870 	31,096,953 	30,422,955 	28,098,372 	31,937,812 	32,213,785 	32,489,758 	32,765,732 	33,041,705 	33,317,668 	33,593,215   	33,851,399 	32,572,991 	31,216,338 	34,697,544 	34,973,517 	35,249,490 	35,525,464 	66,432,533
+
+OPERATING ACTIVITIES
+EBITDA ($)                                       	             	           	0           	29,454,053 	29,454,053 	29,730,026 	30,005,999 	30,281,973 	30,557,941 	30,833,870 	31,096,953 	30,422,955 	28,098,372 	31,937,812 	32,213,785 	32,489,758 	32,765,732 	33,041,705 	33,317,668 	33,593,215   	33,851,399 	32,572,991 	31,216,338 	34,697,544 	34,973,517 	35,249,490 	35,525,464 	66,432,533
+Interest earned on reserves ($)                  	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+plus PBI if not available for debt service:
+Federal PBI income ($)                           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State PBI income ($)                             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Utility PBI income ($)                           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Other PBI income ($)                             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Debt interest payment ($)                        	             	           	0           	15,149,465 	14,909,945 	14,653,657 	14,379,430 	14,086,006 	13,772,043 	13,436,103 	13,076,647 	12,692,029 	12,280,487 	11,840,138 	11,368,964 	10,864,808 	10,325,361 	9,748,153  	9,130,540  	8,469,694    	7,762,589  	7,005,987  	6,196,423  	5,330,189  	4,403,319  	3,411,567  	2,350,394  	1,214,938
+Cash flow from operating activities ($)          	             	           	0           	14,304,588 	14,544,108 	15,076,369 	15,626,570 	16,195,966 	16,785,898 	17,397,767 	18,020,306 	17,730,927 	15,817,885 	20,097,674 	20,844,821 	21,624,950 	22,440,371 	23,293,552 	24,187,128 	25,123,521   	26,088,810 	25,567,004 	25,019,916 	29,367,355 	30,570,199 	31,837,923 	33,175,070 	65,217,595
+
+INVESTING ACTIVITIES
+Total installed cost ($)                         	             	           	-306,310,958
+Debt closing costs ($)                           	             	           	0
+Debt up-front fee ($)                            	             	           	0
+minus:
+Total IBI income ($)                             	             	           	0
+Total CBI income ($)                             	             	           	0
+equals:
+Purchase of property ($)                         	             	           	-306,310,958
+plus:
+Reserve (increase)/decrease debt service ($)     	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserve (increase)/decrease working capital ($)  	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserve (increase)/decrease receivables ($)      	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserve (increase)/decrease major equipment 1 ($)	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserve (increase)/decrease major equipment 2 ($)	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserve (increase)/decrease major equipment 3 ($)	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserve capital spending major equipment 1 ($)   	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserve capital spending major equipment 2 ($)   	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserve capital spending major equipment 3 ($)   	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+equals:
+Cash flow from investing activities ($)          	             	           	-306,310,958	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+FINANCING ACTIVITIES
+Issuance of equity ($)                           	             	           	89,890,022
+Size of debt ($)                                 	             	           	216,420,936
+minus:
+Debt principal payment ($)                       	             	           	0           	3,421,727  	3,661,248  	3,917,535  	4,191,763  	4,485,186  	4,799,149  	5,135,089  	5,494,546  	5,879,164  	6,290,705  	6,731,055  	7,202,229  	7,706,385  	8,245,832  	8,823,040  	9,440,653  	10,101,498   	10,808,603 	11,565,205 	12,374,770 	13,241,004 	14,167,874 	15,159,625 	16,220,799 	17,356,255
+equals:
+Cash flow from financing activities ($)          	             	           	306,310,958 	-3,421,727 	-3,661,248 	-3,917,535 	-4,191,763 	-4,485,186 	-4,799,149 	-5,135,089 	-5,494,546 	-5,879,164 	-6,290,705 	-6,731,055 	-7,202,229 	-7,706,385 	-8,245,832 	-8,823,040 	-9,440,653 	-10,101,498  	-10,808,603	-11,565,205	-12,374,770	-13,241,004	-14,167,874	-15,159,625	-16,220,799	-17,356,255
+
+PROJECT RETURNS
+Pre-tax Cash Flow:
+Cash flow from operating activities ($)          	             	           	0           	14,304,588 	14,544,108 	15,076,369 	15,626,570 	16,195,966 	16,785,898 	17,397,767 	18,020,306 	17,730,927 	15,817,885 	20,097,674 	20,844,821 	21,624,950 	22,440,371 	23,293,552 	24,187,128 	25,123,521   	26,088,810 	25,567,004 	25,019,916 	29,367,355 	30,570,199 	31,837,923 	33,175,070 	65,217,595
+Cash flow from investing activities ($)          	             	           	-306,310,958	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Cash flow from financing activities ($)          	             	           	306,310,958 	-3,421,727 	-3,661,248 	-3,917,535 	-4,191,763 	-4,485,186 	-4,799,149 	-5,135,089 	-5,494,546 	-5,879,164 	-6,290,705 	-6,731,055 	-7,202,229 	-7,706,385 	-8,245,832 	-8,823,040 	-9,440,653 	-10,101,498  	-10,808,603	-11,565,205	-12,374,770	-13,241,004	-14,167,874	-15,159,625	-16,220,799	-17,356,255
+Total pre-tax cash flow ($)                      	             	           	0           	10,882,861 	10,882,861 	11,158,834 	11,434,807 	11,710,780 	11,986,749 	12,262,678 	12,525,760 	11,851,763 	9,527,179  	13,366,619 	13,642,593 	13,918,566 	14,194,539 	14,470,512 	14,746,476 	15,022,023   	15,280,207 	14,001,799 	12,645,146 	16,126,352 	16,402,325 	16,678,298 	16,954,271 	47,861,340
+
+Pre-tax Returns:
+Issuance of equity ($)                           	             	           	89,890,022
+Total pre-tax cash flow ($)                      	             	           	0           	10,882,861 	10,882,861 	11,158,834 	11,434,807 	11,710,780 	11,986,749 	12,262,678 	12,525,760 	11,851,763 	9,527,179  	13,366,619 	13,642,593 	13,918,566 	14,194,539 	14,470,512 	14,746,476 	15,022,023   	15,280,207 	14,001,799 	12,645,146 	16,126,352 	16,402,325 	16,678,298 	16,954,271 	47,861,340
+Total pre-tax returns ($)                        	             	           	-89,890,022 	10,882,861 	10,882,861 	11,158,834 	11,434,807 	11,710,780 	11,986,749 	12,262,678 	12,525,760 	11,851,763 	9,527,179  	13,366,619 	13,642,593 	13,918,566 	14,194,539 	14,470,512 	14,746,476 	15,022,023   	15,280,207 	14,001,799 	12,645,146 	16,126,352 	16,402,325 	16,678,298 	16,954,271 	47,861,340
+
+After-tax Returns:
+Total pre-tax returns ($)                        	             	           	-89,890,022 	10,882,861 	10,882,861 	11,158,834 	11,434,807 	11,710,780 	11,986,749 	12,262,678 	12,525,760 	11,851,763 	9,527,179  	13,366,619 	13,642,593 	13,918,566 	14,194,539 	14,470,512 	14,746,476 	15,022,023   	15,280,207 	14,001,799 	12,645,146 	16,126,352 	16,402,325 	16,678,298 	16,954,271 	47,861,340
+Federal ITC total income ($)                     	             	           	0           	91,893,287 	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Federal PTC income ($)                           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Federal tax benefit (liability) ($)              	             	           	0           	-1,538,828 	-301,211   	-406,279   	-514,889   	-627,288   	-743,740   	-864,524   	-987,413   	-930,289   	-552,655   	-1,397,485 	-1,544,972 	-1,698,969 	-1,859,933 	-2,028,351 	-2,204,743 	-2,389,587   	-2,580,135 	-2,477,131 	-2,369,136 	-4,512,218 	-6,034,557 	-6,284,806 	-6,548,759 	-12,873,953
+State ITC total income ($)                       	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State PTC income ($)                             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State tax benefit (liability) ($)                	             	           	0           	-467,729   	-91,554    	-123,489   	-156,501   	-190,665   	-226,061   	-262,773   	-300,125   	-282,763   	-167,980   	-424,768   	-469,596   	-516,404   	-565,329   	-616,520   	-670,135   	-726,318     	-784,236   	-752,927   	-720,102   	-1,371,495 	-1,834,212 	-1,910,275 	-1,990,504 	-3,913,056
+Total after-tax returns ($)                      	             	           	-89,890,022 	100,769,592	10,490,096 	10,629,065 	10,763,417 	10,892,827 	11,016,947 	11,135,381 	11,238,222 	10,638,711 	8,806,545  	11,544,367 	11,628,024 	11,703,192 	11,769,276 	11,825,641 	11,871,598 	11,906,117   	11,915,836 	10,771,740 	9,555,908  	10,242,639 	8,533,556  	8,483,217  	8,415,008  	31,074,331
+
+After-tax net cash flow ($)                      	-2,216,710   	-22,589,133	-65,084,180 	100,769,592	10,490,096 	10,629,065 	10,763,417 	10,892,827 	11,016,947 	11,135,381 	11,238,222 	10,638,711 	8,806,545  	11,544,367 	11,628,024 	11,703,192 	11,769,276 	11,825,641 	11,871,598 	11,906,117   	11,915,836 	10,771,740 	9,555,908  	10,242,639 	8,533,556  	8,483,217  	8,415,008  	31,074,331
+After-tax cumulative IRR (%)                     	NaN          	NaN        	NaN         	9.10       	16.34      	21.64      	25.30      	27.82      	29.54      	30.75      	31.59      	32.16      	32.50      	32.82      	33.05      	33.22      	33.34      	33.44      	33.51      	33.56        	33.59      	33.62      	33.64      	33.65      	33.66      	33.66      	33.67      	33.68
+After-tax cumulative NPV ($)                     	-2,216,710   	-22,121,924	-72,658,986 	-3,709,452 	2,615,374  	8,262,552  	13,301,662 	17,795,439 	21,800,411 	25,367,472 	28,539,744 	31,185,983 	33,116,230 	35,345,922 	37,324,931 	39,080,078 	40,635,421 	42,012,530 	43,230,735 	44,307,320   	45,256,766 	46,013,074 	46,604,298 	47,162,716 	47,572,679 	47,931,801 	48,245,710 	49,267,163
+
+AFTER-TAX LCOE AND PPA PRICE
+Annual costs ($)                                 	-2,216,710   	-22,589,133	-65,084,180 	54,774,057 	-35,505,439	-35,642,443	-35,784,064	-35,930,627	-36,082,475	-36,239,971	-36,400,212	-36,325,726	-35,833,309	-36,934,927	-37,127,242	-37,328,047	-37,537,937	-37,757,546	-37,987,552	-38,228,580  	-38,477,045	-38,342,732	-38,201,912	-40,996,387	-42,981,443	-43,307,755	-43,651,937	-21,268,587
+PPA revenue ($)                                  	0            	0          	0           	45,995,535 	45,995,535 	46,271,508 	46,547,481 	46,823,454 	47,099,423 	47,375,352 	47,638,434 	46,964,437 	44,639,853 	48,479,293 	48,755,267 	49,031,240 	49,307,213 	49,583,186 	49,859,150 	50,134,697   	50,392,881 	49,114,472 	47,757,820 	51,239,026 	51,514,999 	51,790,972 	52,066,945 	52,342,918
+Electricity to grid (kWh)                        	0            	0          	0           	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522	484,163,474	484,163,024	484,032,050	474,436,173	448,371,368	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522	484,163,429	484,159,311  	483,988,482	469,141,967	453,712,901	484,163,522	484,163,522	484,163,522	484,163,522	484,163,522
+
+Present value of annual costs ($)                	211,336,912
+
+Present value of annual energy costs ($)         	211,336,912
+Present value of annual energy nominal (kWh)     	2,656,911,813
+LCOE Levelized cost of energy nominal (cents/kWh)	7.95
+
+Present value of PPA revenue ($)                 	260,604,075
+Present value of annual energy nominal (kWh)     	2,656,911,813
+LPPA Levelized PPA price nominal (cents/kWh)     	9.81
+
+PROJECT STATE INCOME TAXES
+EBITDA ($)                                       	             	           	0           	29,454,053 	29,454,053 	29,730,026 	30,005,999 	30,281,973 	30,557,941 	30,833,870 	31,096,953 	30,422,955 	28,098,372 	31,937,812 	32,213,785 	32,489,758 	32,765,732 	33,041,705 	33,317,668 	33,593,215   	33,851,399 	32,572,991 	31,216,338 	34,697,544 	34,973,517 	35,249,490 	35,525,464 	66,432,533
+State taxable PBI income ($)                     	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Interest earned on reserves ($)                  	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State taxable IBI income ($)                     	             	           	0
+State taxable CBI income ($)                     	             	           	0
+minus:
+Debt interest payment ($)                        	             	           	0           	15,149,465 	14,909,945 	14,653,657 	14,379,430 	14,086,006 	13,772,043 	13,436,103 	13,076,647 	12,692,029 	12,280,487 	11,840,138 	11,368,964 	10,864,808 	10,325,361 	9,748,153  	9,130,540  	8,469,694    	7,762,589  	7,005,987  	6,196,423  	5,330,189  	4,403,319  	3,411,567  	2,350,394  	1,214,938
+Total state tax depreciation ($)                 	             	           	0           	6,509,108  	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216   	13,018,216 	13,018,216 	13,018,216 	6,509,108  	0          	0          	0          	0
+equals:
+State taxable income ($)                         	             	           	0           	7,795,480  	1,525,893  	2,058,153  	2,608,354  	3,177,750  	3,767,682  	4,379,552  	5,002,090  	4,712,711  	2,799,669  	7,079,459  	7,826,606  	8,606,735  	9,422,155  	10,275,336 	11,168,913 	12,105,305   	13,070,594 	12,548,788 	12,001,700 	22,858,247 	30,570,199 	31,837,923 	33,175,070 	65,217,595
+
+State income tax rate (frac)                     	             	           	0.0         	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06         	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06       	0.06
+State tax benefit (liability) ($)                	             	           	0           	-467,729   	-91,554    	-123,489   	-156,501   	-190,665   	-226,061   	-262,773   	-300,125   	-282,763   	-167,980   	-424,768   	-469,596   	-516,404   	-565,329   	-616,520   	-670,135   	-726,318     	-784,236   	-752,927   	-720,102   	-1,371,495 	-1,834,212 	-1,910,275 	-1,990,504 	-3,913,056
+
+PROJECT FEDERAL INCOME TAXES
+EBITDA ($)                                       	             	           	0           	29,454,053 	29,454,053 	29,730,026 	30,005,999 	30,281,973 	30,557,941 	30,833,870 	31,096,953 	30,422,955 	28,098,372 	31,937,812 	32,213,785 	32,489,758 	32,765,732 	33,041,705 	33,317,668 	33,593,215   	33,851,399 	32,572,991 	31,216,338 	34,697,544 	34,973,517 	35,249,490 	35,525,464 	66,432,533
+Interest earned on reserves ($)                  	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State tax benefit (liability) ($)                	             	           	0           	-467,729   	-91,554    	-123,489   	-156,501   	-190,665   	-226,061   	-262,773   	-300,125   	-282,763   	-167,980   	-424,768   	-469,596   	-516,404   	-565,329   	-616,520   	-670,135   	-726,318     	-784,236   	-752,927   	-720,102   	-1,371,495 	-1,834,212 	-1,910,275 	-1,990,504 	-3,913,056
+State ITC total income ($)                       	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State PTC income ($)                             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Federal taxable IBI income ($)                   	             	           	0
+Federal taxable CBI income ($)                   	             	           	0
+Federal taxable PBI income ($)                   	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+minus:
+Debt interest payment ($)                        	             	           	0           	15,149,465 	14,909,945 	14,653,657 	14,379,430 	14,086,006 	13,772,043 	13,436,103 	13,076,647 	12,692,029 	12,280,487 	11,840,138 	11,368,964 	10,864,808 	10,325,361 	9,748,153  	9,130,540  	8,469,694    	7,762,589  	7,005,987  	6,196,423  	5,330,189  	4,403,319  	3,411,567  	2,350,394  	1,214,938
+Total federal tax depreciation ($)               	             	           	0           	6,509,108  	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216 	13,018,216   	13,018,216 	13,018,216 	13,018,216 	6,509,108  	0          	0          	0          	0
+equals:
+Federal taxable income ($)                       	             	           	0           	7,327,751  	1,434,339  	1,934,664  	2,451,853  	2,987,085  	3,541,621  	4,116,779  	4,701,965  	4,429,948  	2,631,689  	6,654,691  	7,357,009  	8,090,331  	8,856,826  	9,658,816  	10,498,778 	11,378,987   	12,286,358 	11,795,861 	11,281,598 	21,486,752 	28,735,987 	29,927,648 	31,184,566 	61,304,539
+
+Federal income tax rate (frac)                   	             	           	0.0         	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21         	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21       	0.21
+Federal tax benefit (liability) ($)              	             	           	0           	-1,538,828 	-301,211   	-406,279   	-514,889   	-627,288   	-743,740   	-864,524   	-987,413   	-930,289   	-552,655   	-1,397,485 	-1,544,972 	-1,698,969 	-1,859,933 	-2,028,351 	-2,204,743 	-2,389,587   	-2,580,135 	-2,477,131 	-2,369,136 	-4,512,218 	-6,034,557 	-6,284,806 	-6,548,759 	-12,873,953
+
+CASH INCENTIVES
+Federal IBI income ($)                           	             	           	0
+State IBI income ($)                             	             	           	0
+Utility IBI income ($)                           	             	           	0
+Other IBI income ($)                             	             	           	0
+Total IBI income ($)                             	             	           	0
+
+Federal CBI income ($)                           	             	           	0
+State CBI income ($)                             	             	           	0
+Utility CBI income ($)                           	             	           	0
+Other CBI income ($)                             	             	           	0
+Total CBI income ($)                             	             	           	0
+
+Federal PBI income ($)                           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State PBI income ($)                             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Utility PBI income ($)                           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Other PBI income ($)                             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Total PBI income ($)                             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+TAX CREDITS
+Federal PTC income ($)                           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State PTC income ($)                             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Federal ITC amount income ($)                    	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Federal ITC percent income ($)                   	             	           	0           	91,893,287 	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Federal ITC total income ($)                     	             	           	0           	91,893,287 	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+State ITC amount income ($)                      	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State ITC percent income ($)                     	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+State ITC total income ($)                       	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+DEBT REPAYMENT
+Debt balance ($)                                 	             	           	216,420,936 	212,999,209	209,337,961	205,420,426	201,228,663	196,743,477	191,944,328	186,809,239	181,314,693	175,435,529	169,144,824	162,413,769	155,211,540	147,505,156	139,259,324	130,436,284	120,995,632	110,894,134  	100,085,531	88,520,325 	76,145,556 	62,904,552 	48,736,678 	33,577,053 	17,356,255 	0
+Debt interest payment ($)                        	             	           	0           	15,149,465 	14,909,945 	14,653,657 	14,379,430 	14,086,006 	13,772,043 	13,436,103 	13,076,647 	12,692,029 	12,280,487 	11,840,138 	11,368,964 	10,864,808 	10,325,361 	9,748,153  	9,130,540  	8,469,694    	7,762,589  	7,005,987  	6,196,423  	5,330,189  	4,403,319  	3,411,567  	2,350,394  	1,214,938
+Debt principal payment ($)                       	             	           	0           	3,421,727  	3,661,248  	3,917,535  	4,191,763  	4,485,186  	4,799,149  	5,135,089  	5,494,546  	5,879,164  	6,290,705  	6,731,055  	7,202,229  	7,706,385  	8,245,832  	8,823,040  	9,440,653  	10,101,498   	10,808,603 	11,565,205 	12,374,770 	13,241,004 	14,167,874 	15,159,625 	16,220,799 	17,356,255
+Debt total payment ($)                           	             	           	0           	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192   	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192
+
+DSCR (DEBT FRACTION)
+EBITDA ($)                                       	             	           	0           	29,454,053 	29,454,053 	29,730,026 	30,005,999 	30,281,973 	30,557,941 	30,833,870 	31,096,953 	30,422,955 	28,098,372 	31,937,812 	32,213,785 	32,489,758 	32,765,732 	33,041,705 	33,317,668 	33,593,215   	33,851,399 	32,572,991 	31,216,338 	34,697,544 	34,973,517 	35,249,490 	35,525,464 	66,432,533
+minus:
+Reserves major equipment 1 funding ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves major equipment 2 funding ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves major equipment 3 funding ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves receivables funding ($)                 	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+equals:
+Cash available for debt service (CAFDS) ($)      	             	           	0           	29,454,053 	29,454,053 	29,730,026 	30,005,999 	30,281,973 	30,557,941 	30,833,870 	31,096,953 	30,422,955 	28,098,372 	31,937,812 	32,213,785 	32,489,758 	32,765,732 	33,041,705 	33,317,668 	33,593,215   	33,851,399 	32,572,991 	31,216,338 	34,697,544 	34,973,517 	35,249,490 	35,525,464 	66,432,533
+Debt total payment ($)                           	             	           	0           	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192   	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192 	18,571,192
+DSCR (pre-tax)                                   	             	           	0.0         	1.59       	1.59       	1.60       	1.62       	1.63       	1.65       	1.66       	1.67       	1.64       	1.51       	1.72       	1.73       	1.75       	1.76       	1.78       	1.79       	1.81         	1.82       	1.75       	1.68       	1.87       	1.88       	1.90       	1.91       	3.58
+
+RESERVES
+Reserves working capital funding ($)             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves working capital disbursement ($)        	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves working capital balance ($)             	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Reserves debt service funding ($)                	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves debt service disbursement ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves debt service balance ($)                	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Reserves receivables funding ($)                 	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves receivables disbursement ($)            	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves receivables balance ($)                 	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Reserves major equipment 1 funding ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves major equipment 1 disbursement ($)      	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves major equipment 1 balance ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Reserves major equipment 2 funding ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves major equipment 2 disbursement ($)      	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves major equipment 2 balance ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Reserves major equipment 3 funding ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves major equipment 3 disbursement ($)      	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Reserves major equipment 3 balance ($)           	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+
+Reserves total reserves balance ($)              	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+Interest on reserves (%/year)                    	             	           	1.75
+Interest earned on reserves ($)                  	             	           	0           	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0          	0            	0          	0          	0          	0          	0          	0          	0          	0
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" width="1000" height="650" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Reservoir Model 10 solves Gringarten's reservoir with a variable heat capacity</title>
+<desc id="desc">Reservoir Models 1 and 10 share the parallel-fracture reservoir and the equations of Gringarten et al. (1975). Model 1 assumes a constant heat capacity of water and uses his Laplace-space solution. Model 10 takes the enthalpy of water from the steam tables and solves the same equations numerically. With a constant heat capacity, model 10 gives the result of model 1.</desc>
+<defs><marker id="arrow-3b82f6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#3b82f6"/></marker><marker id="arrow-ef7d4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#ef7d4a"/></marker><marker id="arrow-b45309" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#b45309"/></marker><marker id="arrow-616e7c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#616e7c"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="20.0" y="16.0" width="960.0" height="300.0" rx="12" fill="#f0f4f8" fill-opacity="0.45" stroke="#829ab1" stroke-width="1.6" stroke-dasharray="7 4"/>
+<text x="34.0" y="38.0" font-size="14" fill="#243b53" text-anchor="start" font-weight="bold">Shared by both models: the reservoir and equations of Gringarten et al. (1975)</text>
+<linearGradient id="water" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#ef7d4a"/></linearGradient>
+<rect x="140" y="86" width="312" height="160" fill="#f3e3d3"/>
+<line x1="140" y1="86" x2="140" y2="246" stroke="#c9a27e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="244" y1="86" x2="244" y2="246" stroke="#c9a27e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="348" y1="86" x2="348" y2="246" stroke="#c9a27e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="452" y1="86" x2="452" y2="246" stroke="#c9a27e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<rect x="184.0" y="86" width="16" height="160" fill="url(#water)"/>
+<path d="M192.0,272.0 L192.0,249.0" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrow-3b82f6)"/>
+<path d="M192.0,83.0 L192.0,60.0" fill="none" stroke="#ef7d4a" stroke-width="2" marker-end="url(#arrow-ef7d4a)"/>
+<path d="M157.0,118.0 L180.0,118.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M227.0,118.0 L204.0,118.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M157.0,166.0 L180.0,166.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M227.0,166.0 L204.0,166.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M157.0,214.0 L180.0,214.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M227.0,214.0 L204.0,214.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<rect x="288.0" y="86" width="16" height="160" fill="url(#water)"/>
+<path d="M296.0,272.0 L296.0,249.0" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrow-3b82f6)"/>
+<path d="M296.0,83.0 L296.0,60.0" fill="none" stroke="#ef7d4a" stroke-width="2" marker-end="url(#arrow-ef7d4a)"/>
+<path d="M261.0,118.0 L284.0,118.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M331.0,118.0 L308.0,118.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M261.0,166.0 L284.0,166.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M331.0,166.0 L308.0,166.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M261.0,214.0 L284.0,214.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M331.0,214.0 L308.0,214.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<rect x="392.0" y="86" width="16" height="160" fill="url(#water)"/>
+<path d="M400.0,272.0 L400.0,249.0" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrow-3b82f6)"/>
+<path d="M400.0,83.0 L400.0,60.0" fill="none" stroke="#ef7d4a" stroke-width="2" marker-end="url(#arrow-ef7d4a)"/>
+<path d="M365.0,118.0 L388.0,118.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M435.0,118.0 L412.0,118.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M365.0,166.0 L388.0,166.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M435.0,166.0 L412.0,166.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M365.0,214.0 L388.0,214.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<path d="M435.0,214.0 L412.0,214.0" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-b45309)"/>
+<text x="130.0" y="266.0" font-size="11.5" fill="#52606d" text-anchor="end" font-weight="normal">cold water in</text>
+<text x="130.0" y="74.0" font-size="11.5" fill="#52606d" text-anchor="end" font-weight="normal">hot water out</text>
+<text x="130.0" y="163.0" font-size="11.5" fill="#b45309" text-anchor="end" font-weight="normal">heat conducted</text>
+<text x="130.0" y="178.0" font-size="11.5" fill="#b45309" text-anchor="end" font-weight="normal">from the rock</text>
+<text x="296.0" y="292.0" font-size="11" fill="#52606d" text-anchor="middle" font-weight="normal">no heat crosses the dashed lines</text>
+<text x="560.0" y="82.0" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="bold">Water in the fracture</text>
+<text x="560.0" y="104.0" font-size="15" fill="#1f2933" text-anchor="start" font-weight="normal">G dh/dx = q</text>
+<text x="560.0" y="123.0" font-size="11.5" fill="#52606d" text-anchor="start" font-weight="normal">the water gains the heat that reaches it</text>
+<text x="560.0" y="156.0" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="bold">Rock between the fractures</text>
+<text x="560.0" y="178.0" font-size="15" fill="#1f2933" text-anchor="start" font-weight="normal">ρ<tspan baseline-shift="sub" font-size="72%">r</tspan> c<tspan baseline-shift="sub" font-size="72%">r</tspan> ∂T/∂t = k<tspan baseline-shift="sub" font-size="72%">r</tspan> ∂<tspan baseline-shift="super" font-size="72%">2</tspan>T/∂y<tspan baseline-shift="super" font-size="72%">2</tspan></text>
+<text x="560.0" y="197.0" font-size="11.5" fill="#52606d" text-anchor="start" font-weight="normal">heat is conducted to the nearest fracture</text>
+<text x="560.0" y="230.0" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="bold">Simplifications</text>
+<text x="560.0" y="250.0" font-size="12" fill="#1f2933" text-anchor="start" font-weight="normal">identical fractures, evenly spaced, with equal flow</text>
+<text x="560.0" y="267.0" font-size="12" fill="#1f2933" text-anchor="start" font-weight="normal">rock at one temperature at the start (no gradient)</text>
+<text x="560.0" y="284.0" font-size="12" fill="#1f2933" text-anchor="start" font-weight="normal">no conduction along the fractures</text>
+<polygon points="500.0,340.0 665.0,382.0 500.0,424.0 335.0,382.0" fill="#fffbea" stroke="#c99a06" stroke-width="1.4"/>
+<text x="500.0" y="377.6" font-size="12.5" fill="#5c4400" text-anchor="middle" font-weight="bold">Enthalpy h of the water</text>
+<text x="500.0" y="393.9" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="normal">at temperature T?</text>
+<path d="M500.0,316.0 L500.0,340.0" fill="none" stroke="#616e7c" stroke-width="1.5" marker-end="url(#arrow-616e7c)"/>
+<rect x="40.0" y="466.0" width="400.0" height="118.0" rx="7" fill="#e3efff" stroke="#2f6fd1" stroke-width="1.4"/>
+<text x="240.0" y="504.0" font-size="13.5" fill="#123e7c" text-anchor="middle" font-weight="bold">Reservoir Model 1: Gringarten</text>
+<text x="240.0" y="521.6" font-size="13.5" fill="#1f2933" text-anchor="middle" font-weight="normal">Gringarten's solution in Laplace space,</text>
+<text x="240.0" y="539.1" font-size="13.5" fill="#1f2933" text-anchor="middle" font-weight="normal">which needs a constant heat capacity</text>
+<text x="240.0" y="554.8" font-size="11.475" fill="#52606d" text-anchor="middle" font-weight="normal">converted back into time numerically</text>
+<rect x="560.0" y="466.0" width="400.0" height="118.0" rx="7" fill="#fff1e0" stroke="#d9822b" stroke-width="1.4"/>
+<text x="760.0" y="504.0" font-size="13.5" fill="#7a3e00" text-anchor="middle" font-weight="bold">Reservoir Model 10: Gringarten with</text>
+<text x="760.0" y="521.6" font-size="13.5" fill="#7a3e00" text-anchor="middle" font-weight="bold">Variable Heat Capacity</text>
+<text x="760.0" y="539.1" font-size="13.5" fill="#1f2933" text-anchor="middle" font-weight="normal">the same equations solved numerically</text>
+<text x="760.0" y="554.8" font-size="11.475" fill="#52606d" text-anchor="middle" font-weight="normal">in steps along the fracture and in time</text>
+<path d="M335.0,382.0 L240.0,382.0 L240.0,466.0" fill="none" stroke="#616e7c" stroke-width="1.5" marker-end="url(#arrow-616e7c)"/>
+<rect x="145.0" y="406.4" width="190.0" height="35.2" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+<text x="240.0" y="420.9" font-size="12.5" fill="#52606d" text-anchor="middle" font-weight="normal" font-style="italic">h = c<tspan baseline-shift="sub" font-size="72%">p</tspan> T</text>
+<text x="240.0" y="436.5" font-size="12.5" fill="#52606d" text-anchor="middle" font-weight="normal" font-style="italic">one constant heat capacity</text>
+<path d="M665.0,382.0 L760.0,382.0 L760.0,466.0" fill="none" stroke="#616e7c" stroke-width="1.5" marker-end="url(#arrow-616e7c)"/>
+<rect x="626.5" y="406.4" width="267.0" height="35.2" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+<text x="760.0" y="420.9" font-size="12.5" fill="#52606d" text-anchor="middle" font-weight="normal" font-style="italic">h(T) from the steam tables</text>
+<text x="760.0" y="436.5" font-size="12.5" fill="#52606d" text-anchor="middle" font-weight="normal" font-style="italic">heat capacity varies with temperature</text>
+<path d="M760.0,584.0 L760.0,624.0 L240.0,624.0 L240.0,584.0" fill="none" stroke="#616e7c" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-616e7c)"/>
+<text x="500.0" y="615.0" font-size="12.5" fill="#52606d" text-anchor="middle" font-weight="normal" font-style="italic">given a constant heat capacity: the same result</text>
+</svg>

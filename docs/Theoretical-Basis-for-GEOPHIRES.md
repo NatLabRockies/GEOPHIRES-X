@@ -3,7 +3,7 @@
 This document describes the foundational theoretical basis for GEOPHIRES, adapted from the 2019 paper "[GEOPHIRES v2.0: updated geothermal techno-economic simulation tool](https://doi.org/10.1186/s40517-019-0119-6)" by Koenraad F. Beckers & Kevin McCabe. The core theories described here remain valid and relevant to the current software.
 
 However, the text has not been comprehensively updated to include the theory for features added in GEOPHIRES v3 (GEOPHIRES-X) and later.
-While pointers to the documentation for newer models have been added, the detailed technical descriptions herein still pertain to v2.0.
+While pointers to the documentation for newer models have been added, the detailed technical descriptions herein still largely pertain to v2.0.
 For a complete and current reference, please see the [README](https://github.com/NREL/GEOPHIRES-X?tab=readme-ov-file#documentation).
 
 ## Built‑in models and correlations
@@ -25,7 +25,7 @@ The built-in fluid property correlations in GEOPHIRES for density, heat capacity
 
 ### Reservoir models
 
-Nine reservoir models are available in GEOPHIRES to calculate the transient reservoir production temperature: (1) multiple parallel fractures model, (2) 1-dimensional linear heat sweep model, (3) _m/A_ thermal drawdown parameter model, (4) percentage temperature drawdown model, (5) generic user-provided temperature profile, (6) TOUGH2 reservoir simulator, (7) SUTRA: Reservoir Thermal Energy Storage (RTES, also known as Underground Thermal Energy Storage - UTES), (8) Slender Body Theory (SBT), and (9) Cylindrical. The user specifies the reservoir model in the input file, and validation of relevant parameters is then performed to ensure compatibility of the selected model with the specified parameters. The output of the reservoir simulation component is a production temperature profile over the life of the project.
+Ten reservoir models are available in GEOPHIRES to calculate the transient reservoir production temperature: (1) multiple parallel fractures model, (2) 1-dimensional linear heat sweep model, (3) _m/A_ thermal drawdown parameter model, (4) percentage temperature drawdown model, (5) generic user-provided temperature profile, (6) TOUGH2 reservoir simulator, (7) SUTRA: Reservoir Thermal Energy Storage (RTES, also known as Underground Thermal Energy Storage - UTES), (8) Slender Body Theory (SBT), (9) Cylindrical, and (10) multiple parallel fractures with variable heat capacity. The user specifies the reservoir model in the input file, and validation of relevant parameters is then performed to ensure compatibility of the selected model with the specified parameters. The output of the reservoir simulation component is a production temperature profile over the life of the project.
 
 The first model—the _Multiple Parallel Fractures Model_ (Gringarten et al. 1975[^1])—is based on a linear model in which the reservoir is represented by an infinite series of parallel, equidistant, vertical fractures of uniform thickness. Due to the fracture-dominated nature of this model, it is intended primarily for EGS applications. In this model, heat transport occurs through thermal convection with 1-D water flow in the fractures and thermal conduction within the homogeneous, isotropic, and impermeable rock. The governing equations for the temperature of the rock and water in time and space are specified and solved in the Laplace domain and numerically converted back into the time domain. The dimensionless water temperature _T_<sub><i>WD</i></sub> (°C) is defined as:
 
@@ -40,6 +40,8 @@ is given as:
 ![Equation (2)](_images/theoretical-basis-2.png)
 
 where _s_ is the Laplace variable (s<sup>−1</sup>), _ρ_<sub><i>W</i></sub> is the density of the water (kg m<sup>−3</sup>), _c_<sub><i>W</i></sub> is the specific heat capacity of the water (J kg<sup>−1</sup> K<sup>−1</sup>), _Q_ is the volumetric flow rate per fracture per unit depth of the fracture (m<sup>2</sup> s<sup>−1</sup>), _x_ is the half-width fracture separation (m), _k_<sub><i>r</i></sub> is the rock thermal conductivity (W m<sup>−1</sup> K<sup>−1</sup>), and _H_ is the height of the fractures (m). In GEOPHIRES v2.0, the conversion of this equation in Laplace space to the time domain is performed using the _mpmath_ library (Johansson 2017[^2]).
+
+**Gringarten with variable heat capacity (Reservoir Model 10).** Reservoir Model 10 solves the same reservoir and equations numerically, so that the heat capacity of water can vary with temperature as it does near the critical point of water (374 °C, 22.1 MPa). It is described, and compared with the model above, in [Gringarten Reservoir Model with Variable Heat Capacity](Gringarten-Variable-Heat-Capacity-Reservoir-Model.html).
 
 The second model—the _1-Dimensional Linear Heat Sweep Model_ (Hunsbedt et al. 1984[^3])—also focuses on modeling fractured geothermal reservoirs and therefore may be best suited for EGS applications. The model assumes that the reservoir can be represented as a porous medium with fluid surrounding blocks of rock characterized by a lumped effective rock radius. Heat transport in this model occurs through 1-D linear heat sweep of water through the reservoir. The dimensionless water temperature is defined as:
 

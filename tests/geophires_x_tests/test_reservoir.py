@@ -66,16 +66,30 @@ class ReservoirTestCase(BaseTestCase):
             )
 
         _ = _get_result(15)  # warm up any caching
-        result_15 = _get_result(15)
-        result_8 = _get_result(8)
 
         def calc_time(r: GeophiresXResult) -> float:
             return r.result['Simulation Metadata']['Calculation Time']['value']
 
-        calc_time_15_sec = calc_time(result_15)
-        calc_time_8_sec = calc_time(result_8)
+        # One run at each precision is not enough to compare them: on a shared machine, other load can add more to
+        # a single run than the lower precision saves (a Windows CI runner timed 2.528 s at 8 against 2.297 s at 15).
+        # Other load only ever adds time, so each precision is run several times, in turn, and the fastest run of
+        # each is compared.
+        timing_runs = 3
+        results_15, results_8 = [], []
+        for _ in range(timing_runs):
+            results_15.append(_get_result(15))
+            results_8.append(_get_result(8))
+        result_15 = results_15[0]
 
-        _log(f'calc_time_15_sec={calc_time_15_sec}, calc_time_8_sec={calc_time_8_sec}')
+        calc_times_15_sec = [calc_time(r) for r in results_15]
+        calc_times_8_sec = [calc_time(r) for r in results_8]
+        calc_time_15_sec = min(calc_times_15_sec)
+        calc_time_8_sec = min(calc_times_8_sec)
+
+        _log(
+            f'calc_time_15_sec={calc_time_15_sec}, calc_time_8_sec={calc_time_8_sec} '
+            f'(fastest of {calc_times_15_sec} and of {calc_times_8_sec})'
+        )
 
         self.assertLess(calc_time_8_sec, calc_time_15_sec)
 
@@ -94,7 +108,7 @@ class ReservoirTestCase(BaseTestCase):
 
         min_expected_speedup_pct = 25.0
         try:
-            self.assertGreaterEqual(min_expected_speedup_pct, min_expected_speedup_pct)
+            self.assertGreaterEqual(speedup_pct, min_expected_speedup_pct)
         except AssertionError:
             _log(
                 f'[WARNING] Speedup for {param_name}=8 was less than the expected minimum of '
