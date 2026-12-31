@@ -174,7 +174,7 @@ def after_tax_mirr_parameter() -> OutputParameter:
         'positive cash flows are compounded at the nominal discount rate, which is used as both the finance rate and '
         'the reinvestment rate, so MIRR exceeds the nominal discount rate exactly when Project NPV is positive. '
         'Unlike IRR, MIRR has a unique value and does not assume that returns are reinvested at the IRR itself. '
-        'See https://numpy.org/numpy-financial/latest/mirr.html.',
+        'See https://numpy.org/numpy-financial/latest/_api_stubs/numpy_financial.mirr.html.',
     )
 
 

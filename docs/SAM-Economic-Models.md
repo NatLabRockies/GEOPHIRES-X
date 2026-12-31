@@ -63,7 +63,7 @@ The following table describes how GEOPHIRES parameters are transformed into SAM 
 ### After-tax MIRR
 
 `After-tax MIRR` (modified internal rate of return) is reported alongside `After-tax IRR`. It is calculated with
-[numpy-financial's `mirr`](https://numpy.org/numpy-financial/latest/mirr.html) from the same after-tax cash flow as
+[numpy-financial's `mirr`](https://numpy.org/numpy-financial/latest/_api_stubs/numpy_financial.mirr.html) from the same after-tax cash flow as
 `After-tax IRR` and `Project NPV`, starting at the beginning of construction, with the nominal discount rate as both the
 finance rate (for negative cash flows) and the reinvestment rate (for positive cash flows). Because both rates equal the
 rate that `Project NPV` uses, `After-tax MIRR` is greater than the nominal discount rate exactly when `Project NPV` is
