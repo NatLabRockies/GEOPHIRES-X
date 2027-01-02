@@ -28,7 +28,7 @@ Number of Production Wells, 1,      -- accounts for cost of drilling second vert
 Production Well Diameter, 8.5,      -- inch
 Injection Well Diameter, 8.5,       -- inch
 Ramey Production Wellbore Model, 0, -- not applied
-Reservoir Impedance, 0.001,         -- note that in GEOPHIRES "impedance" only affects the pumping power required (and associated O&M); CLG is not pumped (Thermosiphon effect)
+Reservoir Impedance, 0.001, legacy formation impedance is ignored for sealed SBT loops
 Vertical Section Length, 2000,      -- depth at which vertical section terminates
 Vertical Wellbore Spacing, 1000,    -- this is the lateral length when generating the wireframe
 

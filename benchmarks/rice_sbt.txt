@@ -1,0 +1,32 @@
+Reservoir Model, 8
+Is AGS, True
+Well Geometry Configuration, 5
+Number of Production Wells, 1
+Number of Injection Wells, 1
+Number of Multilateral Sections, 12
+Vertical Section Length, 2500
+Junction Depth, 3500
+Lateral Endpoint Depth, 5500
+Lateral Inclination Angle, 55
+Vertical Wellbore Spacing, 200
+Lateral Spacing, 100
+Discretization Length, 250
+Injection Well Diameter, 12
+Production Well Diameter, 12
+Nonvertical Wellbore Diameter, 0.156
+Production Flow Rate per Well, 60
+Working Fluid Density, 970
+Working Fluid Heat Capacity, 4200
+Working Fluid Thermal Conductivity, 0.68
+Working Fluid Dynamic Viscosity, 0.0004
+Reservoir Thermal Conductivity, 2.5
+Reservoir Density, 2500
+Reservoir Heat Capacity, 900
+Surface Temperature, 22
+Gradient 1, 30
+Injection Temperature, 70
+SBT Accuracy Desired, 1
+Plant Lifetime, 30
+End-Use Option, 2
+Power Plant Type, 9
+Print Output to Console, 0

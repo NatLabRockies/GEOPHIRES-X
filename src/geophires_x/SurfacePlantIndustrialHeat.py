@@ -66,9 +66,9 @@ class SurfacePlantIndustrialHeat(SurfacePlant):
 
         # calculate produced direct-use heat
         # heat extracted from geofluid [MWth]
-        self.HeatExtracted.value = model.wellbores.nprod.value * model.wellbores.prodwellflowrate.value * \
+        self.HeatExtracted.value = model.wellbores.nprod.value * model.wellbores.operating_flow_rate * \
                                    model.reserv.cpwater.value * (model.wellbores.ProducedTemperature.value -
-                                                                 model.wellbores.Tinj.value) / 1E6
+                                                                 model.wellbores.operating_injection_temperature) / 1E6
 
         # useful direct-use heat provided to application [MWth]
         self.HeatProduced.value = self.HeatExtracted.value * self.enduse_efficiency_factor.value

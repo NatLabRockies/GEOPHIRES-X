@@ -201,8 +201,8 @@ class SurfacePlantDistrictHeating(SurfacePlant):
 
         # useful direct-use heat provided to district heating network [MWth]
         # heat extracted from geofluid [MWth]
-        self.HeatExtracted.value = model.wellbores.nprod.value * model.wellbores.prodwellflowrate.value * model.reserv.cpwater.value * (
-            model.wellbores.ProducedTemperature.value - model.wellbores.Tinj.value) / 1E6
+        self.HeatExtracted.value = model.wellbores.nprod.value * model.wellbores.operating_flow_rate * model.reserv.cpwater.value * (
+            model.wellbores.ProducedTemperature.value - model.wellbores.operating_injection_temperature) / 1E6
         self.HeatProduced.value = self.HeatExtracted.value * self.enduse_efficiency_factor.value
 
         [self.util_factor_array.value, self.utilization_factor.value, self.annual_ng_demand.value,

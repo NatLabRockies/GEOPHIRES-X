@@ -1,19 +1,13 @@
-import math
+import os
 import sys
-import numpy as np
-from pint.facets.plain import PlainQuantity
 
-from geophires_x.WellBores import (WellBores, RameyCalc, WellPressureDrop, \
-                                   ProdPressureDropsAndPumpingPowerUsingImpedenceModel,
-                                   ProdPressureDropAndPumpingPowerUsingIndexes, calculate_total_drilling_lengths_m)
-from .Parameter import floatParameter, intParameter, boolParameter, OutputParameter, ReadParameter
-from geophires_x.GeoPHIRESUtils import vapor_pressure_water_kPa, quantity, static_pressure_MPa, \
-    heat_capacity_water_J_per_kg_per_K
-from geophires_x.GeoPHIRESUtils import density_water_kg_per_m3
-from geophires_x.GeoPHIRESUtils import viscosity_water_Pa_sec
-from .Units import *
+import numpy as np
+
 import geophires_x.Model as Model
-from .OptionList import ReservoirModel, Configuration, WorkingFluid
+from .GeoPHIRESUtils import heat_capacity_water_J_per_kg_per_K
+from .Parameter import floatParameter
+from .Units import AngleUnit, LengthUnit, PressureUnit, Units
+from .WellBores import WellBores, calculate_total_drilling_lengths_m
 
 
 class SBTWellbores(WellBores):
@@ -37,6 +31,8 @@ class SBTWellbores(WellBores):
         sclass = str(__class__).replace("<class \'", "")
         self.MyClass = sclass.replace("\'>", "")
         self.MyPath = os.path.abspath(__file__)
+        self._flow_profile = None
+        self._injection_profile = None
         self.Tini = 0.0
 
         # Set up the Parameters that will be predefined by this class using the different types of parameter classes.
@@ -56,6 +52,17 @@ class SBTWellbores(WellBores):
         self.numnonverticalsections.value = 1
         self.numnonverticalsections.ErrMessage = (f'assume default for Number of Nonvertical Wellbore Sections '
                                                   f'({self.numnonverticalsections.value})')
+
+        self.loop_charge_pressure = self.ParameterDict['SBT Surface Charge Pressure'] = floatParameter(
+            'SBT Surface Charge Pressure', DefaultValue=10000., Min=1., Max=100000.,
+            UnitType=Units.PRESSURE, PreferredUnits=PressureUnit.KPASCAL, CurrentUnits=PressureUnit.KPASCAL,
+            ToolTipText='Absolute surface pressure for closed-loop water properties. Subsurface properties use '
+                        'this pressure plus a reference hydrostatic column of 1000 kg/m^3.')
+        self.surface_equipment_drop = self.ParameterDict['SBT Surface Equipment Pressure Drop'] = floatParameter(
+            'SBT Surface Equipment Pressure Drop', DefaultValue=68.95, Min=0., Max=100000.,
+            UnitType=Units.PRESSURE, PreferredUnits=PressureUnit.KPASCAL, CurrentUnits=PressureUnit.KPASCAL,
+            ToolTipText='Surface circuit loss per loop at the specified Production Flow Rate per Well. '
+                        'Scales with the square of the flow ratio for file-supplied flows.')
 
         self.vertical_section_length = self.ParameterDict[self.vertical_section_length.Name] = floatParameter(
             'Vertical Section Length',
@@ -137,6 +144,14 @@ class SBTWellbores(WellBores):
 
         model.logger.info(f'complete {__class__!s}: {sys._getframe().f_code.co_name}')
 
+    @property
+    def operating_flow_rate(self):
+        return self.prodwellflowrate.value if self._flow_profile is None else self._flow_profile
+
+    @property
+    def operating_injection_temperature(self):
+        return self.Tinj.value if self._injection_profile is None else self._injection_profile
+
     def __str__(self):
         return 'SBTWellbores'
 
@@ -200,96 +215,21 @@ class SBTWellbores(WellBores):
                                                angle_rad)
         self.total_drilled_length.value = self.total_drilled_length.value / 1000.0  # convert to km
 
-        # Now use the parent's calculation to calculate the upgoing and downgoing pressure drops and pumping power
-        self.PumpingPower.value = [0.0] * len(self.ProducedTemperature.value)  # initialize the array
-        if self.productionwellpumping.value:
-            self.rhowaterinj = density_water_kg_per_m3(
-                model.reserv.Tsurf.value,
-                pressure=model.reserv.hydrostatic_pressure()
-            ) * np.linspace(1, 1,
-                            len(self.ProducedTemperature.value))
+        # The reservoir advances the thermal and hydraulic state on the same native grid.
+        self._flow_profile, self._injection_profile = model.reserv.operating_profiles
+        times, history = model.reserv.loop_hydraulics
+        for output, series in zip((self.DPInjWell, self.DPProdWell, self.NonverticalPressureDrop,
+                                   self.DPBouyancy, self.DPOverall, self.PumpingPower), history.T):
+            output.value = np.interp(model.reserv.timevector.value, times, series)
 
-            self.rhowaterprod = density_water_kg_per_m3(
-                model.reserv.Trock.value,
-                pressure=model.reserv.hydrostatic_pressure()
-            ) * np.linspace(1, 1, len(self.ProducedTemperature.value))
-
-            self.DPProdWell.value, f3, vprod, self.rhowaterprod = WellPressureDrop(model,
-                                                                                   self.ProducedTemperature.value,
-                                                                                   self.prodwellflowrate.value,
-                                                                                   self.prodwelldiam.value,
-                                                                                   self.impedancemodelused.value,
-                                                                                   self.vertical_section_length.value)
-            if self.impedancemodelused.value:  # assumed everything stays liquid throughout
-                self.DPOverall.value, UpgoingPumpingPower, self.DPProdWell.value, self.DPReserv.value, self.DPBouyancy.value = \
-                    ProdPressureDropsAndPumpingPowerUsingImpedenceModel(
-                        f3, vprod,
-                        self.rhowaterprod, self.rhowaterinj, self.rhowaterprod,
-                        self.vertical_section_length.value, self.prodwellflowrate.value,
-                        self.prodwelldiam.value, self.impedance.value,
-                        self.nprod.value, model.reserv.waterloss.value, model.surfaceplant.pump_efficiency.value)
-                self.DPOverall.value, DowngoingPumpingPower, self.DPProdWell.value, self.DPReserv.value, self.DPBouyancy.value = \
-                    ProdPressureDropsAndPumpingPowerUsingImpedenceModel(
-                        f3, vprod,
-                        self.rhowaterinj, self.rhowaterprod, self.rhowaterprod,
-                        self.vertical_section_length.value, self.prodwellflowrate.value,
-                        self.injwelldiam.value, self.impedance.value,
-                        self.ninj.value, model.reserv.waterloss.value, model.surfaceplant.pump_efficiency.value, 90.0, False)
-                self.DPOverall.value, NonverticalPumpingPower, self.DPProdWell.value, self.DPReserv.value, self.DPBouyancy.value = \
-                    ProdPressureDropsAndPumpingPowerUsingImpedenceModel(
-                        f3, vprod,
-                        self.rhowaterinj, self.rhowaterprod, self.rhowaterprod,
-                        self.vertical_section_length.value, self.prodwellflowrate.value,
-                        self.injwelldiam.value, self.impedance.value,
-                        self.ninj.value, model.reserv.waterloss.value, model.surfaceplant.pump_efficiency.value,
-                        self.lateral_inclination_angle.value, False)
-
-            else:  # PI is used for both the verticals
-                UpgoingPumpingPower, self.PumpingPowerProd.value, self.DPProdWell.value, self.Pprodwellhead.value = \
-                    ProdPressureDropAndPumpingPowerUsingIndexes(
-                        model, self.productionwellpumping.value,
-                        self.usebuiltinppwellheadcorrelation,
-                        model.reserv.Trock.value, self.vertical_section_length.value,
-                        self.ppwellhead.value, self.PI.value,
-                        self.prodwellflowrate.value, f3, vprod,
-                        self.prodwelldiam.value, self.nprod.value, model.surfaceplant.pump_efficiency.value,
-                        self.rhowaterprod)
-
-                DowngoingPumpingPower, ppp2, dppw, ppwh = ProdPressureDropAndPumpingPowerUsingIndexes(
-                    model, self.productionwellpumping.value,
-                    self.usebuiltinppwellheadcorrelation,
-                    model.reserv.Trock.value, self.vertical_section_length.value,
-                    self.ppwellhead.value, self.PI.value,
-                    self.prodwellflowrate.value, f3, vprod,
-                    self.injwelldiam.value, self.nprod.value, model.surfaceplant.pump_efficiency.value,
-                    self.rhowaterinj)
-
-            # Calculate Nonvertical Pressure Drop
-            # TODO assume no pressure drop in the non-vertical section for now
-            #NonverticalPumpingPower = [0.0] * len(DowngoingPumpingPower)  # initialize the array
-            #self.NonverticalPressureDrop.value = [0.0] * len(DowngoingPumpingPower)  # initialize the array
-            #NonverticalPumpingPower = [0.0] * len(DowngoingPumpingPower)  # initialize the array
-
-            # recalculate the pumping power by looking at the difference between the upgoing and downgoing and the nonvertical
-            self.PumpingPower.value = np.array(DowngoingPumpingPower) + np.array(NonverticalPumpingPower) + np.array(UpgoingPumpingPower)
-            self.PumpingPower.value = [max(x, 0.) for x in self.PumpingPower.value]  # cannot be negative, so set to 0
-
-        # calculate water values based on initial temperature, Need this for surface plant output calculation
-        rho_water = density_water_kg_per_m3(np.average(self.ProducedTemperature.value), model.reserv.lithostatic_pressure())
-        model.reserv.cpwater.value = heat_capacity_water_J_per_kg_per_K(np.average(self.ProducedTemperature.value), model.reserv.hydrostatic_pressure(),)
-
-        # set pumping power to zero for all times, assuming that the thermosphere wil always
-        # make pumping of working fluid unnecessary
-        self.PumpingPower.value = [0.0] * (len(self.DPOverall.value))
-        self.PumpingPower.value = self.DPOverall.value * self.prodwellflowrate.value / rho_water / model.surfaceplant.pump_efficiency.value / 1E3
-        # in GEOPHIRES v1.2, negative pumping power values become zero
-        # (b/c we are not generating electricity) = thermosiphon is happening!
-        self.PumpingPower.value = [max(x, 0.) for x in self.PumpingPower.value]
+        # Each matched injector/producer pair is an independent copy of the modeled loop.
+        self.PumpingPower.value *= self.nprod.value
+        self.PumpingPowerInj.value = self.PumpingPower.value.copy()
+        self.PumpingPowerProd.value = np.zeros_like(self.PumpingPower.value)
+        self.DPReserv.value = np.zeros_like(self.DPOverall.value)
+        model.reserv.cpwater.value = heat_capacity_water_J_per_kg_per_K(
+            np.average(self.ProducedTemperature.value), model.reserv.hydrostatic_pressure())
 
         self._sync_output_params_from_input_params()
 
         model.logger.info(f'complete {str(__class__)}: {sys._getframe().f_code.co_name}')
-
-    def CalculateNonverticalPressureDrop(self, model, value, time_max, al):
-        pass
-
